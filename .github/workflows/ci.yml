@@ -1,0 +1,39 @@
+name: CI
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build
+      - name: Check language keys and production JAR
+        id: verify
+        shell: pwsh
+        run: |
+          $properties = Get-Content -Raw gradle.properties
+          $version = & ./scripts/get-version.ps1 -Text $properties
+          $baseNames = [regex]::Matches($properties, '(?m)^archives_base_name\s*=\s*([A-Za-z0-9_.-]+)\s*$')
+          if ($baseNames.Count -ne 1) { throw 'Expected exactly one valid archives_base_name' }
+          $baseName = $baseNames[0].Groups[1].Value
+          $jar = "build/libs/$baseName-$version.jar"
+          $sourcesJar = "build/libs/$baseName-$version-sources.jar"
+          "jar=$jar" >> $env:GITHUB_OUTPUT
+          "sources_jar=$sourcesJar" >> $env:GITHUB_OUTPUT
+          ./scripts/check-jar.ps1 -Jar $jar
+          if (-not (Test-Path $sourcesJar)) { throw 'Missing sources JAR' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: |
+            ${{ steps.verify.outputs.jar }}
+            ${{ steps.verify.outputs.sources_jar }}
+          if-no-files-found: error
