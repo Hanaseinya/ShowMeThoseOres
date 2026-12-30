@@ -1,10 +1,11 @@
-package com.showmethoseores.client.render;
+package com.showmethoseores.render;
 
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
@@ -14,13 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
+import java.util.function.Predicate;
 
 public final class TargetBlockIndex {
-    public record TargetBlock(BlockPos pos, BlockState state) {
-    }
-
-    private record ChunkTargets(LevelChunk chunk, List<TargetBlock> targets) {
+    private record ChunkTargets(LevelChunk chunk, List<BlockPos> targets) {
     }
 
     private static volatile ConcurrentHashMap<Long, ChunkTargets> chunks = new ConcurrentHashMap<>();
@@ -49,8 +47,9 @@ public final class TargetBlockIndex {
         chunks = rebuilt;
     }
 
-    public static void onBlockChanged(ClientLevel level, BlockPos pos, BlockState oldState, BlockState newState) {
-        if (oldState == newState) {
+    public static void onBlockChanged(ClientLevel level, BlockPos pos, @Nullable BlockState oldState, BlockState newState) {
+        TargetChange change = targetChange(oldState, newState);
+        if (change == TargetChange.NONE) {
             return;
         }
 
@@ -60,17 +59,16 @@ public final class TargetBlockIndex {
             return;
         }
 
-        List<TargetBlock> updated = new ArrayList<>(existing.targets());
-        updated.removeIf(target -> target.pos().equals(pos));
-        if (ShowMeThoseOresConfig.matches(newState)) {
-            updated.add(new TargetBlock(pos.immutable(), newState));
+        List<BlockPos> updated = new ArrayList<>(existing.targets());
+        updated.remove(pos);
+        if (change == TargetChange.ADD) {
+            updated.add(pos.immutable());
         }
         chunks.put(key, new ChunkTargets(existing.chunk(), List.copyOf(updated)));
     }
 
-
     public static void selectNear(Vec3 camera, int radiusChunks, @Nullable Frustum frustum,
-                                  int maxTargets, Selection output) {
+                                  int maxTargets, Selection output, Predicate<BlockPos> renderable) {
         output.prepare(maxTargets);
         Map<Long, ChunkTargets> snapshot = chunks;
         if (snapshot.isEmpty() || maxTargets <= 0) {
@@ -91,8 +89,7 @@ public final class TargetBlockIndex {
                     continue;
                 }
 
-                for (TargetBlock target : entry.targets()) {
-                    BlockPos pos = target.pos();
+                for (BlockPos pos : entry.targets()) {
                     double centerX = pos.getX() + 0.5;
                     double centerY = pos.getY() + 0.5;
                     double centerZ = pos.getZ() + 0.5;
@@ -108,25 +105,39 @@ public final class TargetBlockIndex {
                         continue;
                     }
 
-                    output.offer(pos.asLong(), distanceSquared);
+                    output.offer(pos, distanceSquared, renderable);
                 }
             }
         }
         output.sortAscending();
     }
 
-    private static List<TargetBlock> indexChunk(LevelChunk chunk) {
-        List<TargetBlock> targets = new ArrayList<>();
-        chunk.findBlocks(ShowMeThoseOresConfig::matches,
-                (pos, state) -> targets.add(new TargetBlock(pos.immutable(), state)));
-        return List.copyOf(targets);
+    enum TargetChange { NONE, ADD, REMOVE }
+
+    static TargetChange targetChange(@Nullable BlockState oldState, BlockState newState) {
+        if (oldState == null || oldState == newState) return TargetChange.NONE;
+        boolean newTarget = isTarget(newState);
+        if (isTarget(oldState) == newTarget) return TargetChange.NONE;
+        return newTarget ? TargetChange.ADD : TargetChange.REMOVE;
     }
 
+    static boolean isTarget(BlockState state) {
+        return state.getRenderShape() == RenderShape.MODEL && ModConfig.matches(state);
+    }
+
+    private static List<BlockPos> indexChunk(LevelChunk chunk) {
+        List<BlockPos> targets = new ArrayList<>();
+        chunk.findBlocks(TargetBlockIndex::isTarget,
+                (pos, state) -> targets.add(pos.immutable()));
+        return List.copyOf(targets);
+    }
 
     public static final class Selection {
         private long[] positions = new long[0];
         private double[] distances = new double[0];
         private int size;
+        // Retained capacity can exceed the current frame's limit.
+        private int limit;
 
         public int size() {
             return this.size;
@@ -136,28 +147,36 @@ public final class TargetBlockIndex {
             return BlockPos.of(this.positions[index]);
         }
 
-        private void prepare(int capacity) {
+        void prepare(int capacity) {
             if (this.positions.length < capacity) {
                 this.positions = new long[capacity];
                 this.distances = new double[capacity];
             }
             this.size = 0;
+            this.limit = Math.max(0, capacity);
         }
 
-        private void offer(long packedPos, double distanceSquared) {
-            if (this.size < this.positions.length) {
+        void offer(BlockPos pos, double distanceSquared, Predicate<BlockPos> renderable) {
+            // Reject distant candidates before checking model geometry.
+            if (this.size >= this.limit && (this.size == 0 || distanceSquared >= this.distances[0])) {
+                return;
+            }
+            if (!renderable.test(pos)) {
+                return;
+            }
+            if (this.size < this.limit) {
                 int index = this.size++;
-                this.positions[index] = packedPos;
+                this.positions[index] = pos.asLong();
                 this.distances[index] = distanceSquared;
                 this.siftUp(index);
-            } else if (this.size > 0 && distanceSquared < this.distances[0]) {
-                this.positions[0] = packedPos;
+            } else {
+                this.positions[0] = pos.asLong();
                 this.distances[0] = distanceSquared;
                 this.siftDown(0, this.size);
             }
         }
 
-        private void sortAscending() {
+        void sortAscending() {
             int remaining = this.size;
             while (remaining > 1) {
                 remaining--;

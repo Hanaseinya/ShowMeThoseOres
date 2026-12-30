@@ -1,13 +1,12 @@
-package com.showmethoseores.client.integration.sodium;
+package com.showmethoseores.integration.sodium;
 
-import com.showmethoseores.client.ShowMeThoseOresClient;
-import com.showmethoseores.client.ui.BlockSelectionScreen;
+import com.showmethoseores.ShowMeThoseOresClient;
+import com.showmethoseores.ui.BlockSelectionScreen;
 import com.showmethoseores.config.OutlineColor;
 import com.showmethoseores.config.OutlineMode;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
-import net.caffeinemc.mods.sodium.api.config.option.OptionFlag;
 import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.ModOptionsBuilder;
@@ -16,8 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-
-public final class ShowMeThoseOresSodiumConfig implements ConfigEntryPoint {
+public final class SodiumConfig implements ConfigEntryPoint {
     private static final String NS = ShowMeThoseOresClient.MOD_ID;
 
     private static Identifier id(String path) {
@@ -26,7 +24,7 @@ public final class ShowMeThoseOresSodiumConfig implements ConfigEntryPoint {
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
-        StorageEventHandler storage = ShowMeThoseOresConfig::save;
+        StorageEventHandler storage = ModConfig::save;
         ModOptionsBuilder modOptions = builder.registerOwnModOptions()
                 .setColorTheme(builder.createColorTheme().setFullThemeRGB(0x2EA8A0, 0x64D8CE, 0x1F6965))
                 .setNonTintedIcon(ShowMeThoseOresClient.ICON_ID);
@@ -39,41 +37,41 @@ public final class ShowMeThoseOresSodiumConfig implements ConfigEntryPoint {
                         .setName(Component.translatable("showmethoseores.option.enabled"))
                         .setTooltip(Component.translatable("showmethoseores.option.enabled.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_ENABLED)
-                        .setBinding(ShowMeThoseOresConfig::setEnabled, ShowMeThoseOresConfig::isEnabled)
+                        .setDefaultValue(ModConfig.DEFAULT_ENABLED)
+                        .setBinding(ModConfig::setEnabled, ModConfig::isEnabled)
                         .setImpact(OptionImpact.LOW))
                 .addOption(builder.createIntegerOption(id("render_distance"))
                         .setName(Component.translatable("showmethoseores.option.render_distance"))
                         .setTooltip(Component.translatable("showmethoseores.option.render_distance.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_RENDER_DISTANCE_CHUNKS)
-                        .setRange(ShowMeThoseOresConfig.MIN_RENDER_DISTANCE_CHUNKS,
-                                ShowMeThoseOresConfig.MAX_RENDER_DISTANCE_CHUNKS, 1)
+                        .setDefaultValue(ModConfig.DEFAULT_RENDER_DISTANCE_CHUNKS)
+                        .setRange(ModConfig.RENDER_DISTANCE.min(),
+                                ModConfig.RENDER_DISTANCE.max(), ModConfig.RENDER_DISTANCE.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.chunks", value))
-                        .setBinding(ShowMeThoseOresConfig::setRenderDistanceChunks,
-                                ShowMeThoseOresConfig::getRenderDistanceChunks)
+                        .setBinding(ModConfig::setRenderDistanceChunks,
+                                ModConfig::getRenderDistanceChunks)
                         .setImpact(OptionImpact.LOW))
                 .addOption(builder.createIntegerOption(id("opacity"))
                         .setName(Component.translatable("showmethoseores.option.opacity"))
                         .setTooltip(Component.translatable("showmethoseores.option.opacity.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_OPACITY_PERCENT)
-                        .setRange(ShowMeThoseOresConfig.MIN_OPACITY_PERCENT,
-                                ShowMeThoseOresConfig.MAX_OPACITY_PERCENT, ShowMeThoseOresConfig.OPACITY_STEP)
+                        .setDefaultValue(ModConfig.DEFAULT_OPACITY_PERCENT)
+                        .setRange(ModConfig.OPACITY.min(),
+                                ModConfig.OPACITY.max(), ModConfig.OPACITY.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.percent", value))
-                        .setBinding(ShowMeThoseOresConfig::setOpacityPercent,
-                                ShowMeThoseOresConfig::getOpacityPercent)
+                        .setBinding(ModConfig::setOpacityPercent,
+                                ModConfig::getOpacityPercent)
                         .setImpact(OptionImpact.LOW))
                 .addOption(builder.createIntegerOption(id("max_visible_blocks"))
                         .setName(Component.translatable("showmethoseores.option.max_visible_blocks"))
                         .setTooltip(Component.translatable("showmethoseores.option.max_visible_blocks.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_MAX_VISIBLE_BLOCKS)
-                        .setRange(ShowMeThoseOresConfig.MIN_VISIBLE_BLOCKS,
-                                ShowMeThoseOresConfig.MAX_VISIBLE_BLOCKS, ShowMeThoseOresConfig.VISIBLE_BLOCKS_STEP)
+                        .setDefaultValue(ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS)
+                        .setRange(ModConfig.VISIBLE_BLOCKS.min(),
+                                ModConfig.VISIBLE_BLOCKS.max(), ModConfig.VISIBLE_BLOCKS.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.blocks", value))
-                        .setBinding(ShowMeThoseOresConfig::setMaxVisibleBlocks,
-                                ShowMeThoseOresConfig::getMaxVisibleBlocks)
+                        .setBinding(ModConfig::setMaxVisibleBlocks,
+                                ModConfig::getMaxVisibleBlocks)
                         .setImpact(OptionImpact.MEDIUM))
         );
 
@@ -83,17 +81,17 @@ public final class ShowMeThoseOresSodiumConfig implements ConfigEntryPoint {
                         .setName(Component.translatable("showmethoseores.option.outline_mode"))
                         .setTooltip(Component.translatable("showmethoseores.option.outline_mode.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_OUTLINE_MODE)
+                        .setDefaultValue(ModConfig.DEFAULT_OUTLINE_MODE)
                         .setElementNameProvider(OutlineMode::displayName)
-                        .setBinding(ShowMeThoseOresConfig::setOutlineMode, ShowMeThoseOresConfig::getOutlineMode)
+                        .setBinding(ModConfig::setOutlineMode, ModConfig::getOutlineMode)
                         .setImpact(OptionImpact.LOW))
                 .addOption(builder.createEnumOption(id("outline_color"), OutlineColor.class)
                         .setName(Component.translatable("showmethoseores.option.outline_color"))
                         .setTooltip(Component.translatable("showmethoseores.option.outline_color.tooltip"))
                         .setStorageHandler(storage)
-                        .setDefaultValue(ShowMeThoseOresConfig.DEFAULT_OUTLINE_COLOR)
+                        .setDefaultValue(ModConfig.DEFAULT_OUTLINE_COLOR)
                         .setElementNameProvider(OutlineColor::displayName)
-                        .setBinding(ShowMeThoseOresConfig::setOutlineColor, ShowMeThoseOresConfig::getOutlineColor)
+                        .setBinding(ModConfig::setOutlineColor, ModConfig::getOutlineColor)
                         .setImpact(OptionImpact.LOW))
                 .addOption(builder.createExternalButtonOption(id("select_blocks"))
                         .setName(Component.translatable("showmethoseores.option.select_blocks"))

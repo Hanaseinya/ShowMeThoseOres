@@ -1,6 +1,6 @@
-package com.showmethoseores.client.mixin;
+package com.showmethoseores.mixin;
 
-import com.showmethoseores.client.render.TargetBlockIndex;
+import com.showmethoseores.render.TargetBlockIndex;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;

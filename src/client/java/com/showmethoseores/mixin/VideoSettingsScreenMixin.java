@@ -1,6 +1,6 @@
-package com.showmethoseores.client.mixin;
+package com.showmethoseores.mixin;
 
-import com.showmethoseores.client.ui.ShowMeThoseOresConfigScreen;
+import com.showmethoseores.ui.ConfigScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.OptionsList;
@@ -24,7 +24,7 @@ public abstract class VideoSettingsScreenMixin {
         Button button = Button.builder(
                 Component.translatable("showmethoseores.options.open"),
                 ignored -> Minecraft.getInstance().gui.setScreen(
-                        new ShowMeThoseOresConfigScreen((Screen) (Object) this))
+                        new ConfigScreen((Screen) (Object) this))
         ).build();
         list.addBig(button);
     }

@@ -1,7 +1,7 @@
-package com.showmethoseores.client.ui;
+package com.showmethoseores.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,7 +17,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
@@ -30,7 +29,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
-
 
 public final class BlockSelectionScreen extends Screen {
     private static final int THEME = 0xFF94E4D3;
@@ -176,7 +174,7 @@ public final class BlockSelectionScreen extends Screen {
         double rightScroll = this.selectedBlocksList.scrollAmount();
 
         List<Block> filtered = this.filterBlocks(this.query);
-        Set<String> selectedIds = ShowMeThoseOresConfig.getSelectedBlocks();
+        Set<String> selectedIds = ModConfig.getSelectedBlocks();
         List<Block> selected = new ArrayList<>();
         for (Block block : filtered) {
             if (selectedIds.contains(blockId(block))) {
@@ -193,38 +191,38 @@ public final class BlockSelectionScreen extends Screen {
     }
 
     private void selectBlock(String id) {
-        if (ShowMeThoseOresConfig.getSelectedBlocks().contains(id)) {
+        if (ModConfig.getSelectedBlocks().contains(id)) {
             return;
         }
 
-        LinkedHashSet<String> updated = new LinkedHashSet<>(ShowMeThoseOresConfig.getSelectedBlocks());
+        LinkedHashSet<String> updated = new LinkedHashSet<>(ModConfig.getSelectedBlocks());
         updated.add(id);
-        ShowMeThoseOresConfig.setSelectedBlocks(updated);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(updated);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void unselectBlock(String id) {
-        if (!ShowMeThoseOresConfig.getSelectedBlocks().contains(id)) {
+        if (!ModConfig.getSelectedBlocks().contains(id)) {
             return;
         }
 
-        LinkedHashSet<String> updated = new LinkedHashSet<>(ShowMeThoseOresConfig.getSelectedBlocks());
+        LinkedHashSet<String> updated = new LinkedHashSet<>(ModConfig.getSelectedBlocks());
         updated.remove(id);
-        ShowMeThoseOresConfig.setSelectedBlocks(updated);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(updated);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void applyCommonOres() {
-        ShowMeThoseOresConfig.setSelectedBlocks(COMMON_ORES);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(COMMON_ORES);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void clearSelection() {
-        ShowMeThoseOresConfig.setSelectedBlocks(List.of());
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(List.of());
+        ModConfig.save();
         this.refreshLists();
     }
 
@@ -273,7 +271,6 @@ public final class BlockSelectionScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, BACKGROUND_OVERLAY);
 
-
         int searchRight = this.panelX + this.panelWidth;
         int searchBottom = this.searchY + SEARCH_HEIGHT;
         graphics.fill(this.panelX, this.searchY, searchRight, searchBottom, BACKGROUND_DARKER);
@@ -291,7 +288,6 @@ public final class BlockSelectionScreen extends Screen {
                 Component.translatable("showmethoseores.selection.selected_blocks", this.selectedCount),
                 rightHeaderX, headerTextY, THEME_LIGHTER);
 
-
     }
 
     private static void drawOutline(GuiGraphicsExtractor graphics, int x, int y, int right, int bottom, int color) {
@@ -303,7 +299,7 @@ public final class BlockSelectionScreen extends Screen {
 
     @Override
     public void onClose() {
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
 
@@ -368,7 +364,6 @@ public final class BlockSelectionScreen extends Screen {
         @Override
         protected void extractSelection(GuiGraphicsExtractor graphics, BlockEntry entry, int outlineColor) {
 
-
         }
     }
 
@@ -395,7 +390,7 @@ public final class BlockSelectionScreen extends Screen {
             int top = this.getY();
             int right = left + this.getWidth();
             int bottom = top + this.getHeight();
-            boolean selected = ShowMeThoseOresConfig.getSelectedBlocks().contains(this.id);
+            boolean selected = ModConfig.getSelectedBlocks().contains(this.id);
 
             int background = hovered ? BACKGROUND_HOVER : (selected ? BACKGROUND_SELECTED : BACKGROUND_LIGHT);
             graphics.fill(left, top, right, bottom, background);

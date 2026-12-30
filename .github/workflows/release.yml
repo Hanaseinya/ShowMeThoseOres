@@ -1,0 +1,56 @@
+name: Prerelease
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  release:
+    if: github.repository == 'Hanaseinya/ShowMeThoseOres'
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect version change
+        id: version
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ($env:BEFORE -match '^0+$') { throw 'Cannot compare version without previous commit' }
+          $previous = git show "$($env:BEFORE):gradle.properties"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read previous version' }
+          $oldVersion = & ./scripts/get-version.ps1 -Text ($previous -join "`n")
+          $newVersion = & ./scripts/get-version.ps1 -Text (Get-Content -Raw gradle.properties)
+          "changed=$($oldVersion -cne $newVersion)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+          "tag=v$newVersion" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.changed == 'true'
+        with:
+          name: jars
+          path: artifacts
+      - name: Create prerelease
+        if: steps.version.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          response=$(gh api -i "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>&1) && status=0 || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "Tag $TAG already exists; leaving it untouched."
+            exit 0
+          fi
+          if ! printf '%s\n' "$response" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
+            printf '%s\n' "$response" >&2
+            exit "$status"
+          fi
+          gh release create "$TAG" artifacts/*.jar --target "$COMMIT" --prerelease --generate-notes

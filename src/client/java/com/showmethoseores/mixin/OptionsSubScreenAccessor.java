@@ -1,4 +1,4 @@
-package com.showmethoseores.client.mixin;
+package com.showmethoseores.mixin;
 
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;

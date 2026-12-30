@@ -41,7 +41,6 @@
   "showmethoseores.selection.all_blocks": "All blocks (%s)",
   "showmethoseores.selection.selected_blocks": "Selected blocks (%s)",
   "showmethoseores.selection.common_ores": "Common ores",
-  "showmethoseores.selection.common_ores.tooltip": "Selects standard overworld, Nether and ancient-debris ores.",
   "showmethoseores.selection.clear": "Clear selected",
   "showmethoseores.selection.narration.add": "Add %s",
   "showmethoseores.selection.narration.remove": "Remove %s"
