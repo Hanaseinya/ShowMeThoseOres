@@ -2,7 +2,7 @@ package com.showmethoseores.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.showmethoseores.client.render.TargetBlockIndex;
+import com.showmethoseores.render.TargetBlockIndex;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -22,9 +22,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 
 
-public final class ShowMeThoseOresConfig {
+public final class ModConfig {
     public static final int CONFIG_VERSION = 3;
 
     public static final boolean DEFAULT_ENABLED = false;
@@ -45,7 +46,26 @@ public final class ShowMeThoseOresConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ShowMeThoseOres/Config");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("showmethoseores.json");
+    private static Path configPath;
+    private static Runnable rebuildIndex = TargetBlockIndex::rebuildLoaded;
+    private static Predicate<String> blockExists = id -> BuiltInRegistries.BLOCK.containsKey(Identifier.tryParse(id));
+    private static String savedState;
+    private static Set<String> indexedBlocks = Set.of();
+
+    private static Path configPath() {
+        if (configPath == null) {
+            configPath = FabricLoader.getInstance().getConfigDir().resolve("showmethoseores.json");
+        }
+        return configPath;
+    }
+
+    static void configureForTests(Path path, Runnable rebuild, Predicate<String> exists) {
+        configPath = path;
+        rebuildIndex = rebuild;
+        blockExists = exists;
+        savedState = null;
+        indexedBlocks = Set.of();
+    }
 
     private static volatile boolean enabled = DEFAULT_ENABLED;
     private static volatile int renderDistanceChunks = DEFAULT_RENDER_DISTANCE_CHUNKS;
@@ -55,22 +75,23 @@ public final class ShowMeThoseOresConfig {
     private static volatile OutlineColor outlineColor = DEFAULT_OUTLINE_COLOR;
     private static volatile Set<String> selectedBlocks = Set.of();
 
-    private ShowMeThoseOresConfig() {
+    private ModConfig() {
     }
 
     public static synchronized void load() {
-        boolean needsSave = !Files.exists(CONFIG_PATH);
+        boolean needsSave = !Files.exists(configPath());
         Data loaded = null;
 
         if (!needsSave) {
             try {
-                loaded = GSON.fromJson(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8), Data.class);
+                loaded = GSON.fromJson(Files.readString(configPath(), StandardCharsets.UTF_8), Data.class);
             } catch (Exception exception) {
-                LOGGER.warn("Could not read {}; restoring defaults", CONFIG_PATH, exception);
+                LOGGER.warn("Could not read {}; restoring defaults", configPath(), exception);
                 needsSave = true;
             }
         }
 
+        if (loaded == null) needsSave = true;
         Data data = loaded == null ? new Data() : loaded;
         apply(data);
 
@@ -85,12 +106,14 @@ public final class ShowMeThoseOresConfig {
             needsSave = true;
         }
 
+        indexedBlocks = selectedBlocks;
+        savedState = needsSave ? null : serialize();
         if (needsSave) {
             save();
         }
     }
 
-    public static synchronized void save() {
+    private static String serialize() {
         Data data = new Data();
         data.configVersion = CONFIG_VERSION;
         data.enabled = enabled;
@@ -100,24 +123,30 @@ public final class ShowMeThoseOresConfig {
         data.outlineMode = outlineMode;
         data.outlineColor = outlineColor;
         data.selectedBlocks = new ArrayList<>(selectedBlocks);
-
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Path temporary = CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".tmp");
-            Files.writeString(temporary, GSON.toJson(data), StandardCharsets.UTF_8);
-            try {
-                Files.move(temporary, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException unsupportedAtomicMove) {
-                Files.move(temporary, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException exception) {
-            LOGGER.error("Could not save {}", CONFIG_PATH, exception);
-        }
+        return GSON.toJson(data);
     }
 
-    public static void saveAndRebuild() {
-        save();
-        TargetBlockIndex.rebuildLoaded();
+    public static synchronized void save() {
+        if (!indexedBlocks.equals(selectedBlocks)) {
+            rebuildIndex.run();
+            indexedBlocks = selectedBlocks;
+        }
+        String state = serialize();
+        if (state.equals(savedState)) return;
+
+        try {
+            Files.createDirectories(configPath().getParent());
+            Path temporary = configPath().resolveSibling(configPath().getFileName() + ".tmp");
+            Files.writeString(temporary, state, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, configPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException unsupportedAtomicMove) {
+                Files.move(temporary, configPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            savedState = state;
+        } catch (IOException exception) {
+            LOGGER.error("Could not save {}", configPath(), exception);
+        }
     }
 
     public static void resetDefaults() {
@@ -128,7 +157,7 @@ public final class ShowMeThoseOresConfig {
         outlineMode = DEFAULT_OUTLINE_MODE;
         outlineColor = DEFAULT_OUTLINE_COLOR;
         selectedBlocks = Set.of();
-        saveAndRebuild();
+        save();
     }
 
     public static boolean matches(BlockState state) {
@@ -149,23 +178,24 @@ public final class ShowMeThoseOresConfig {
     private static void apply(Data data) {
         enabled = data.enabled;
         renderDistanceChunks = clamp(data.renderDistanceChunks, MIN_RENDER_DISTANCE_CHUNKS, MAX_RENDER_DISTANCE_CHUNKS);
-        maxVisibleBlocks = snapVisibleBlocks(data.maxVisibleBlocks);
-        opacityPercent = snapOpacity(data.opacityPercent);
+        maxVisibleBlocks = snap(data.maxVisibleBlocks, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS, VISIBLE_BLOCKS_STEP);
+        opacityPercent = snap(data.opacityPercent, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT, OPACITY_STEP);
         outlineMode = data.outlineMode == null ? DEFAULT_OUTLINE_MODE : data.outlineMode;
         outlineColor = data.outlineColor == null ? DEFAULT_OUTLINE_COLOR : data.outlineColor;
         setSelectedBlocksInternal(data.selectedBlocks == null ? List.of() : data.selectedBlocks);
     }
 
-    private static int snapOpacity(int value) {
-        int clamped = clamp(value, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT);
-        int steps = Math.round((clamped - MIN_OPACITY_PERCENT) / (float) OPACITY_STEP);
-        return clamp(MIN_OPACITY_PERCENT + steps * OPACITY_STEP, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT);
+    public static int rangeValue(double position, int min, int max, int step) {
+        return snap((int) Math.round(min + Math.max(0.0, Math.min(1.0, position)) * (max - min)), min, max, step);
     }
 
-    private static int snapVisibleBlocks(int value) {
-        int clamped = clamp(value, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS);
-        int steps = Math.round((clamped - MIN_VISIBLE_BLOCKS) / (float) VISIBLE_BLOCKS_STEP);
-        return clamp(MIN_VISIBLE_BLOCKS + steps * VISIBLE_BLOCKS_STEP, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS);
+    public static double rangePosition(int value, int min, int max) {
+        return (clamp(value, min, max) - min) / (double) (max - min);
+    }
+
+    private static int snap(int value, int min, int max, int step) {
+        int clamped = clamp(value, min, max);
+        return clamp(min + Math.round((clamped - min) / (float) step) * step, min, max);
     }
 
     private static int clamp(int value, int min, int max) {
@@ -181,11 +211,13 @@ public final class ShowMeThoseOresConfig {
 
             String id = raw.trim().toLowerCase(Locale.ROOT);
             Identifier identifier = Identifier.tryParse(id);
-            if (identifier != null && BuiltInRegistries.BLOCK.containsKey(identifier)) {
-                normalized.add(id);
+            if (identifier != null && blockExists.test(identifier.toString())) {
+                normalized.add(identifier.toString());
             }
         }
-        selectedBlocks = Collections.unmodifiableSet(normalized);
+        if (!selectedBlocks.equals(normalized)) {
+            selectedBlocks = Collections.unmodifiableSet(normalized);
+        }
     }
 
     public static boolean isEnabled() {
@@ -209,7 +241,7 @@ public final class ShowMeThoseOresConfig {
     }
 
     public static void setMaxVisibleBlocks(int value) {
-        maxVisibleBlocks = snapVisibleBlocks(value);
+        maxVisibleBlocks = snap(value, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS, VISIBLE_BLOCKS_STEP);
     }
 
     public static int getOpacityPercent() {
@@ -217,7 +249,7 @@ public final class ShowMeThoseOresConfig {
     }
 
     public static void setOpacityPercent(int value) {
-        opacityPercent = snapOpacity(value);
+        opacityPercent = snap(value, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT, OPACITY_STEP);
     }
 
 
@@ -247,7 +279,9 @@ public final class ShowMeThoseOresConfig {
 
     public static void toggleSelectedBlock(String id) {
         LinkedHashSet<String> updated = new LinkedHashSet<>(selectedBlocks);
-        String normalized = id.toLowerCase(Locale.ROOT);
+        Identifier parsed = id == null ? null : Identifier.tryParse(id.trim().toLowerCase(Locale.ROOT));
+        if (parsed == null) return;
+        String normalized = parsed.toString();
         if (!updated.remove(normalized)) {
             updated.add(normalized);
         }

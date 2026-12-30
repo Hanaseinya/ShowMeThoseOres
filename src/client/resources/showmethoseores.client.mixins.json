@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "com.showmethoseores.client.mixin",
+  "package": "com.showmethoseores.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
     "LevelChunkMixin",

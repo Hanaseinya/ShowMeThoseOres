@@ -1,7 +1,7 @@
-package com.showmethoseores.client.ui;
+package com.showmethoseores.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -176,7 +176,7 @@ public final class BlockSelectionScreen extends Screen {
         double rightScroll = this.selectedBlocksList.scrollAmount();
 
         List<Block> filtered = this.filterBlocks(this.query);
-        Set<String> selectedIds = ShowMeThoseOresConfig.getSelectedBlocks();
+        Set<String> selectedIds = ModConfig.getSelectedBlocks();
         List<Block> selected = new ArrayList<>();
         for (Block block : filtered) {
             if (selectedIds.contains(blockId(block))) {
@@ -193,38 +193,38 @@ public final class BlockSelectionScreen extends Screen {
     }
 
     private void selectBlock(String id) {
-        if (ShowMeThoseOresConfig.getSelectedBlocks().contains(id)) {
+        if (ModConfig.getSelectedBlocks().contains(id)) {
             return;
         }
 
-        LinkedHashSet<String> updated = new LinkedHashSet<>(ShowMeThoseOresConfig.getSelectedBlocks());
+        LinkedHashSet<String> updated = new LinkedHashSet<>(ModConfig.getSelectedBlocks());
         updated.add(id);
-        ShowMeThoseOresConfig.setSelectedBlocks(updated);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(updated);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void unselectBlock(String id) {
-        if (!ShowMeThoseOresConfig.getSelectedBlocks().contains(id)) {
+        if (!ModConfig.getSelectedBlocks().contains(id)) {
             return;
         }
 
-        LinkedHashSet<String> updated = new LinkedHashSet<>(ShowMeThoseOresConfig.getSelectedBlocks());
+        LinkedHashSet<String> updated = new LinkedHashSet<>(ModConfig.getSelectedBlocks());
         updated.remove(id);
-        ShowMeThoseOresConfig.setSelectedBlocks(updated);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(updated);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void applyCommonOres() {
-        ShowMeThoseOresConfig.setSelectedBlocks(COMMON_ORES);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(COMMON_ORES);
+        ModConfig.save();
         this.refreshLists();
     }
 
     private void clearSelection() {
-        ShowMeThoseOresConfig.setSelectedBlocks(List.of());
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setSelectedBlocks(List.of());
+        ModConfig.save();
         this.refreshLists();
     }
 
@@ -303,7 +303,7 @@ public final class BlockSelectionScreen extends Screen {
 
     @Override
     public void onClose() {
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
 
@@ -395,7 +395,7 @@ public final class BlockSelectionScreen extends Screen {
             int top = this.getY();
             int right = left + this.getWidth();
             int bottom = top + this.getHeight();
-            boolean selected = ShowMeThoseOresConfig.getSelectedBlocks().contains(this.id);
+            boolean selected = ModConfig.getSelectedBlocks().contains(this.id);
 
             int background = hovered ? BACKGROUND_HOVER : (selected ? BACKGROUND_SELECTED : BACKGROUND_LIGHT);
             graphics.fill(left, top, right, bottom, background);

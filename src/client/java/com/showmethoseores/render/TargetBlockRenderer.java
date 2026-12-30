@@ -1,10 +1,10 @@
-package com.showmethoseores.client.render;
+package com.showmethoseores.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.showmethoseores.config.OutlineMode;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricOrderedSubmitNodeCollector;
 import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -50,7 +50,7 @@ public final class TargetBlockRenderer {
     }
 
     public static void onCollectSubmits(LevelRenderContext context) {
-        if (!ShowMeThoseOresConfig.isEnabled()) {
+        if (!ModConfig.isEnabled()) {
             return;
         }
 
@@ -64,9 +64,9 @@ public final class TargetBlockRenderer {
         Frustum frustum = context.levelState().cameraRenderState.cullFrustum;
         TargetBlockIndex.selectNear(
                 camera,
-                ShowMeThoseOresConfig.getRenderDistanceChunks(),
+                ModConfig.getRenderDistanceChunks(),
                 frustum,
-                ShowMeThoseOresConfig.getMaxVisibleBlocks(),
+                ModConfig.getMaxVisibleBlocks(),
                 SELECTION
         );
         if (SELECTION.size() == 0) {
@@ -75,8 +75,8 @@ public final class TargetBlockRenderer {
 
         SubmitNodeCollector baseCollector = context.submitNodeCollector();
         FabricOrderedSubmitNodeCollector collector = (FabricOrderedSubmitNodeCollector) baseCollector.order(0);
-        int tintColor = (Math.round(ShowMeThoseOresConfig.getOpacityPercent() * 2.55F) << 24) | 0x00FFFFFF;
-        boolean drawOutline = ShowMeThoseOresConfig.getOutlineMode() == OutlineMode.ON;
+        int tintColor = (Math.round(ModConfig.getOpacityPercent() * 2.55F) << 24) | 0x00FFFFFF;
+        boolean drawOutline = ModConfig.getOutlineMode() == OutlineMode.ON;
 
         BatchGeometry geometry = new BatchGeometry(
                 level,
@@ -85,7 +85,7 @@ public final class TargetBlockRenderer {
                 minecraft.getBlockColors(),
                 tintColor,
                 drawOutline,
-                ShowMeThoseOresConfig.getOutlineColor().argb()
+                ModConfig.getOutlineColor().argb()
         );
         PoseStack.Pose identityPose = context.poseStack().last().copy();
 

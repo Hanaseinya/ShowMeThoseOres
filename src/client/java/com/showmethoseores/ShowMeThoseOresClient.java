@@ -1,9 +1,9 @@
-package com.showmethoseores.client;
+package com.showmethoseores;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.showmethoseores.client.render.TargetBlockIndex;
-import com.showmethoseores.client.render.TargetBlockRenderer;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.render.TargetBlockIndex;
+import com.showmethoseores.render.TargetBlockRenderer;
+import com.showmethoseores.config.ModConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -27,7 +27,7 @@ public final class ShowMeThoseOresClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ShowMeThoseOresConfig.load();
+        ModConfig.load();
 
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> registerIcon());

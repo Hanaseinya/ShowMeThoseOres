@@ -1,6 +1,6 @@
-package com.showmethoseores.client.render;
+package com.showmethoseores.render;
 
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.config.ModConfig;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
@@ -62,7 +62,7 @@ public final class TargetBlockIndex {
 
         List<TargetBlock> updated = new ArrayList<>(existing.targets());
         updated.removeIf(target -> target.pos().equals(pos));
-        if (ShowMeThoseOresConfig.matches(newState)) {
+        if (ModConfig.matches(newState)) {
             updated.add(new TargetBlock(pos.immutable(), newState));
         }
         chunks.put(key, new ChunkTargets(existing.chunk(), List.copyOf(updated)));
@@ -117,7 +117,7 @@ public final class TargetBlockIndex {
 
     private static List<TargetBlock> indexChunk(LevelChunk chunk) {
         List<TargetBlock> targets = new ArrayList<>();
-        chunk.findBlocks(ShowMeThoseOresConfig::matches,
+        chunk.findBlocks(ModConfig::matches,
                 (pos, state) -> targets.add(new TargetBlock(pos.immutable(), state)));
         return List.copyOf(targets);
     }

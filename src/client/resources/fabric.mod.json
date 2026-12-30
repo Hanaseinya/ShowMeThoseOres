@@ -12,13 +12,10 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.showmethoseores.client.ShowMeThoseOresClient"
+      "com.showmethoseores.ShowMeThoseOresClient"
     ],
     "sodium:config_api_user": [
-      "com.showmethoseores.client.integration.sodium.ShowMeThoseOresSodiumConfig"
-    ],
-    "fabric-client-gametest": [
-      "com.showmethoseores.client.gametest.ShowMeThoseOresClientGameTest"
+      "com.showmethoseores.integration.sodium.SodiumConfig"
     ]
   },
   "mixins": [

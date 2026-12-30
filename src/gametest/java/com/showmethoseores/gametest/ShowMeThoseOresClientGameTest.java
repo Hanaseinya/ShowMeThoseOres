@@ -1,10 +1,10 @@
-package com.showmethoseores.client.gametest;
+package com.showmethoseores.gametest;
 
-import com.showmethoseores.client.render.TargetBlockIndex;
+import com.showmethoseores.render.TargetBlockIndex;
 import net.minecraft.world.phys.Vec3;
-import com.showmethoseores.client.ui.BlockSelectionScreen;
-import com.showmethoseores.client.ui.ShowMeThoseOresConfigScreen;
-import com.showmethoseores.config.ShowMeThoseOresConfig;
+import com.showmethoseores.ui.BlockSelectionScreen;
+import com.showmethoseores.ui.ConfigScreen;
+import com.showmethoseores.config.ModConfig;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
@@ -30,7 +30,7 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
     public void runTest(ClientGameTestContext context) {
         testScreens(context);
         testWorldOverlay(context);
-        ShowMeThoseOresConfig.resetDefaults();
+        ModConfig.resetDefaults();
         context.setScreen(TitleScreen::new);
         context.waitForScreen(TitleScreen.class);
     }
@@ -43,7 +43,7 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         context.takeScreenshot("showmethoseores-vanilla-video-settings");
 
 
-        context.setScreen(() -> new ShowMeThoseOresConfigScreen(null));
+        context.setScreen(() -> new ConfigScreen(null));
         context.waitTicks(2);
         context.takeScreenshot("showmethoseores-fallback-config");
 
@@ -53,12 +53,12 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         context.takeScreenshot("showmethoseores-sodium-video-settings");
 
 
-        ShowMeThoseOresConfig.setSelectedBlocks(List.of(
+        ModConfig.setSelectedBlocks(List.of(
                 "minecraft:diamond_ore",
                 "minecraft:deepslate_diamond_ore",
                 "minecraft:iron_ore"
         ));
-        ShowMeThoseOresConfig.save();
+        ModConfig.save();
         context.setScreen(() -> new BlockSelectionScreen(null));
         context.waitTicks(2);
         context.takeScreenshot("showmethoseores-block-picker");
@@ -78,12 +78,12 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         }
     }
     private static void testWorldOverlay(ClientGameTestContext context) {
-        ShowMeThoseOresConfig.setEnabled(false);
-        ShowMeThoseOresConfig.setSelectedBlocks(Set.of("minecraft:diamond_ore"));
-        ShowMeThoseOresConfig.setRenderDistanceChunks(8);
-        ShowMeThoseOresConfig.setMaxVisibleBlocks(256);
-        ShowMeThoseOresConfig.setOpacityPercent(100);
-        ShowMeThoseOresConfig.saveAndRebuild();
+        ModConfig.setEnabled(false);
+        ModConfig.setSelectedBlocks(Set.of("minecraft:diamond_ore"));
+        ModConfig.setRenderDistanceChunks(8);
+        ModConfig.setMaxVisibleBlocks(256);
+        ModConfig.setOpacityPercent(100);
+        ModConfig.save();
 
         try (TestSingleplayerContext singleplayer = context.worldBuilder()
                 .setUseConsistentSettings(true)
@@ -115,8 +115,8 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
             }
 
             Path hidden = context.takeScreenshot("showmethoseores-overlay-disabled");
-            ShowMeThoseOresConfig.setEnabled(true);
-            ShowMeThoseOresConfig.saveAndRebuild();
+            ModConfig.setEnabled(true);
+            ModConfig.save();
             context.waitTicks(3);
             Path revealed = context.takeScreenshot("showmethoseores-overlay-enabled");
 
@@ -149,24 +149,24 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         connection.waitForClientboundPackets();
         context.waitTicks(5);
 
-        ShowMeThoseOresConfig.setRenderDistanceChunks(4);
-        ShowMeThoseOresConfig.setMaxVisibleBlocks(ShowMeThoseOresConfig.DEFAULT_MAX_VISIBLE_BLOCKS);
-        ShowMeThoseOresConfig.setEnabled(false);
-        ShowMeThoseOresConfig.save();
+        ModConfig.setRenderDistanceChunks(4);
+        ModConfig.setMaxVisibleBlocks(ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS);
+        ModConfig.setEnabled(false);
+        ModConfig.save();
 
         int selected = context.computeOnClient(client -> {
             TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
             TargetBlockIndex.selectNear(client.player.position(), 4, null,
-                    ShowMeThoseOresConfig.DEFAULT_MAX_VISIBLE_BLOCKS, selection);
+                    ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS, selection);
             return selection.size();
         });
-        if (selected != ShowMeThoseOresConfig.DEFAULT_MAX_VISIBLE_BLOCKS) {
+        if (selected != ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS) {
             throw new AssertionError("Expected the dense field to fill the render budget, got " + selected);
         }
 
         context.waitTicks(3);
         Path stressHidden = context.takeScreenshot("showmethoseores-stress-disabled");
-        ShowMeThoseOresConfig.setEnabled(true);
+        ModConfig.setEnabled(true);
         context.waitTicks(30);
         int fps = context.computeOnClient(Minecraft::getFps);
         System.out.println("ShowMeThoseOres dense stress FPS: " + fps

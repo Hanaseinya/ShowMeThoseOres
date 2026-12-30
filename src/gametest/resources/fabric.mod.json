@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "showmethoseores_gametest",
+  "version": "1.0.0",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "com.showmethoseores.gametest.ShowMeThoseOresClientGameTest"
+    ]
+  },
+  "depends": {
+    "showmethoseores": "*",
+    "fabric-api": "*"
+  }
+}
