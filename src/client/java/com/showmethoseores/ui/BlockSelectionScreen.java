@@ -17,7 +17,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
@@ -30,7 +29,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
-
 
 public final class BlockSelectionScreen extends Screen {
     private static final int THEME = 0xFF94E4D3;
@@ -273,7 +271,6 @@ public final class BlockSelectionScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, BACKGROUND_OVERLAY);
 
-
         int searchRight = this.panelX + this.panelWidth;
         int searchBottom = this.searchY + SEARCH_HEIGHT;
         graphics.fill(this.panelX, this.searchY, searchRight, searchBottom, BACKGROUND_DARKER);
@@ -290,7 +287,6 @@ public final class BlockSelectionScreen extends Screen {
         graphics.text(this.font,
                 Component.translatable("showmethoseores.selection.selected_blocks", this.selectedCount),
                 rightHeaderX, headerTextY, THEME_LIGHTER);
-
 
     }
 
@@ -367,7 +363,6 @@ public final class BlockSelectionScreen extends Screen {
 
         @Override
         protected void extractSelection(GuiGraphicsExtractor graphics, BlockEntry entry, int outlineColor) {
-
 
         }
     }

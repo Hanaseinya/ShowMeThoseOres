@@ -10,8 +10,8 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
+import java.util.function.IntConsumer;
 
 public final class ConfigScreen extends Screen {
     private static final int COLOR_TEXT = 0xFFF4F7FB;
@@ -20,7 +20,6 @@ public final class ConfigScreen extends Screen {
 
     private final Screen parent;
     private int panelX;
-    private int panelY;
     private int panelWidth;
 
     public ConfigScreen(Screen parent) {
@@ -43,66 +42,18 @@ public final class ConfigScreen extends Screen {
                         (button, value) -> ModConfig.setEnabled(value)));
         rowY += rowHeight + gap;
 
-        this.addRenderableWidget(new AbstractSliderButton(this.panelX, rowY, halfWidth, rowHeight, Component.empty(),
-                ModConfig.rangePosition(ModConfig.getRenderDistanceChunks(), ModConfig.MIN_RENDER_DISTANCE_CHUNKS, ModConfig.MAX_RENDER_DISTANCE_CHUNKS)) {
-            {
-                this.updateMessage();
-            }
-
-            @Override
-            protected void updateMessage() {
-                int chunks = ModConfig.rangeValue(this.value, ModConfig.MIN_RENDER_DISTANCE_CHUNKS, ModConfig.MAX_RENDER_DISTANCE_CHUNKS, 1);
-                this.setMessage(Component.translatable("showmethoseores.config.distance_value", chunks));
-            }
-
-            @Override
-            protected void applyValue() {
-                int chunks = ModConfig.rangeValue(this.value, ModConfig.MIN_RENDER_DISTANCE_CHUNKS, ModConfig.MAX_RENDER_DISTANCE_CHUNKS, 1);
-                ModConfig.setRenderDistanceChunks(chunks);
-            }
-        });
-
-        this.addRenderableWidget(new AbstractSliderButton(this.panelX + this.panelWidth - halfWidth, rowY,
-                halfWidth, rowHeight, Component.empty(),
-                ModConfig.rangePosition(ModConfig.getOpacityPercent(), ModConfig.MIN_OPACITY_PERCENT, ModConfig.MAX_OPACITY_PERCENT)) {
-            {
-                this.updateMessage();
-            }
-
-            @Override
-            protected void updateMessage() {
-                int percent = ModConfig.rangeValue(this.value, ModConfig.MIN_OPACITY_PERCENT, ModConfig.MAX_OPACITY_PERCENT, ModConfig.OPACITY_STEP);
-                this.setMessage(Component.translatable("showmethoseores.config.opacity_value", percent));
-            }
-
-            @Override
-            protected void applyValue() {
-                int percent = ModConfig.rangeValue(this.value, ModConfig.MIN_OPACITY_PERCENT, ModConfig.MAX_OPACITY_PERCENT, ModConfig.OPACITY_STEP);
-                ModConfig.setOpacityPercent(percent);
-            }
-        });
+        this.addRenderableWidget(integerSlider(this.panelX, rowY, halfWidth, rowHeight,
+                ModConfig.RENDER_DISTANCE, ModConfig.getRenderDistanceChunks(),
+                "showmethoseores.config.distance_value", ModConfig::setRenderDistanceChunks));
+        this.addRenderableWidget(integerSlider(this.panelX + this.panelWidth - halfWidth, rowY, halfWidth, rowHeight,
+                ModConfig.OPACITY, ModConfig.getOpacityPercent(),
+                "showmethoseores.config.opacity_value", ModConfig::setOpacityPercent));
         rowY += rowHeight + gap;
 
-        this.addRenderableWidget(new AbstractSliderButton(this.panelX, rowY, this.panelWidth, rowHeight, Component.empty(),
-                ModConfig.rangePosition(ModConfig.getMaxVisibleBlocks(), ModConfig.MIN_VISIBLE_BLOCKS, ModConfig.MAX_VISIBLE_BLOCKS)) {
-            {
-                this.updateMessage();
-            }
-
-            @Override
-            protected void updateMessage() {
-                int blocks = ModConfig.rangeValue(this.value, ModConfig.MIN_VISIBLE_BLOCKS, ModConfig.MAX_VISIBLE_BLOCKS, ModConfig.VISIBLE_BLOCKS_STEP);
-                this.setMessage(Component.translatable("showmethoseores.config.max_blocks_value", blocks));
-            }
-
-            @Override
-            protected void applyValue() {
-                int blocks = ModConfig.rangeValue(this.value, ModConfig.MIN_VISIBLE_BLOCKS, ModConfig.MAX_VISIBLE_BLOCKS, ModConfig.VISIBLE_BLOCKS_STEP);
-                ModConfig.setMaxVisibleBlocks(blocks);
-            }
-        });
+        this.addRenderableWidget(integerSlider(this.panelX, rowY, this.panelWidth, rowHeight,
+                ModConfig.VISIBLE_BLOCKS, ModConfig.getMaxVisibleBlocks(),
+                "showmethoseores.config.max_blocks_value", ModConfig::setMaxVisibleBlocks));
         rowY += rowHeight + gap;
-
 
         this.addRenderableWidget(CycleButton.<OutlineMode>builder(OutlineMode::displayName,
                         ModConfig.getOutlineMode())
@@ -136,6 +87,26 @@ public final class ConfigScreen extends Screen {
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
                 .bounds((this.width - doneWidth) / 2, Math.max(rowY + 36, this.height - 34), doneWidth, rowHeight)
                 .build());
+    }
+
+    private static AbstractSliderButton integerSlider(int x, int y, int width, int height,
+                                                       ModConfig.IntRange range, int initialValue,
+                                                       String label, IntConsumer setter) {
+        return new AbstractSliderButton(x, y, width, height, Component.empty(), range.position(initialValue)) {
+            {
+                this.updateMessage();
+            }
+
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Component.translatable(label, range.value(this.value)));
+            }
+
+            @Override
+            protected void applyValue() {
+                setter.accept(range.value(this.value));
+            }
+        };
     }
 
     @Override

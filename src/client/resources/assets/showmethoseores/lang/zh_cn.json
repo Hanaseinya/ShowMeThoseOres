@@ -41,7 +41,6 @@
   "showmethoseores.selection.all_blocks": "所有方块（%s）",
   "showmethoseores.selection.selected_blocks": "已选中方块（%s）",
   "showmethoseores.selection.common_ores": "常用矿物",
-  "showmethoseores.selection.common_ores.tooltip": "选择主世界、下界及远古残骸等常用矿物。",
   "showmethoseores.selection.clear": "清空已选",
   "showmethoseores.selection.narration.add": "添加 %s",
   "showmethoseores.selection.narration.remove": "移除 %s"

@@ -2,6 +2,8 @@ package com.showmethoseores.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.Strictness;
 import com.showmethoseores.render.TargetBlockIndex;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,7 +28,6 @@ import java.util.function.Predicate;
 
 
 public final class ModConfig {
-    public static final int CONFIG_VERSION = 3;
 
     public static final boolean DEFAULT_ENABLED = false;
     public static final int DEFAULT_RENDER_DISTANCE_CHUNKS = 4;
@@ -35,21 +36,27 @@ public final class ModConfig {
     public static final OutlineMode DEFAULT_OUTLINE_MODE = OutlineMode.ON;
     public static final OutlineColor DEFAULT_OUTLINE_COLOR = OutlineColor.GOLD;
 
-    public static final int MIN_RENDER_DISTANCE_CHUNKS = 2;
-    public static final int MAX_RENDER_DISTANCE_CHUNKS = 16;
-    public static final int MIN_VISIBLE_BLOCKS = 256;
-    public static final int MAX_VISIBLE_BLOCKS = 4096;
-    public static final int VISIBLE_BLOCKS_STEP = 128;
-    public static final int MIN_OPACITY_PERCENT = 20;
-    public static final int MAX_OPACITY_PERCENT = 100;
-    public static final int OPACITY_STEP = 5;
+    public record IntRange(int min, int max, int step) {
+        public int normalize(double value) {
+            double offset = Math.clamp(value, min, max) - min;
+            return Math.clamp(min + Math.round(offset / step) * step, min, max);
+        }
+        public int value(double position) {
+            return normalize(min + position * (max - min));
+        }
+        public double position(int value) { return (Math.clamp(value, min, max) - min) / (double) (max - min); }
+    }
+    public static final IntRange RENDER_DISTANCE = new IntRange(2, 16, 1);
+    public static final IntRange VISIBLE_BLOCKS = new IntRange(256, 4096, 128);
+    public static final IntRange OPACITY = new IntRange(20, 100, 5);
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ShowMeThoseOres/Config");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).setPrettyPrinting().disableHtmlEscaping().create();
     private static Path configPath;
     private static Runnable rebuildIndex = TargetBlockIndex::rebuildLoaded;
-    private static Predicate<String> blockExists = id -> BuiltInRegistries.BLOCK.containsKey(Identifier.tryParse(id));
-    private static String savedState;
+    private static final Predicate<Identifier> REGISTERED_BLOCK = id -> BuiltInRegistries.BLOCK.containsKey(id);
+    private static Predicate<Identifier> blockExists = REGISTERED_BLOCK;
+    private static String saveBaseline;
     private static Set<String> indexedBlocks = Set.of();
 
     private static Path configPath() {
@@ -59,12 +66,21 @@ public final class ModConfig {
         return configPath;
     }
 
-    static void configureForTests(Path path, Runnable rebuild, Predicate<String> exists) {
+    static void configureForTests(Path path, Runnable rebuild, Predicate<Identifier> exists) {
         configPath = path;
         rebuildIndex = rebuild;
         blockExists = exists;
-        savedState = null;
+        saveBaseline = null;
         indexedBlocks = Set.of();
+    }
+
+    static void resetTestDependencies() {
+        configPath = null;
+        rebuildIndex = TargetBlockIndex::rebuildLoaded;
+        blockExists = REGISTERED_BLOCK;
+        saveBaseline = null;
+        indexedBlocks = Set.of();
+        restoreDefaults();
     }
 
     private static volatile boolean enabled = DEFAULT_ENABLED;
@@ -79,43 +95,33 @@ public final class ModConfig {
     }
 
     public static synchronized void load() {
-        boolean needsSave = !Files.exists(configPath());
-        Data loaded = null;
-
-        if (!needsSave) {
+        boolean missing = Files.notExists(configPath());
+        PersistedConfig loaded = null;
+        if (!missing) {
             try {
-                loaded = GSON.fromJson(Files.readString(configPath(), StandardCharsets.UTF_8), Data.class);
+                JsonObject input = GSON.fromJson(Files.readString(configPath(), StandardCharsets.UTF_8), JsonObject.class);
+                if (input != null) {
+                    input.remove("configVersion");
+                    loaded = GSON.fromJson(input, PersistedConfig.class);
+                }
+                if (loaded == null) {
+                    LOGGER.warn("Could not read {}; using defaults", configPath());
+                }
             } catch (Exception exception) {
-                LOGGER.warn("Could not read {}; restoring defaults", configPath(), exception);
-                needsSave = true;
+                LOGGER.warn("Could not read {}; using defaults", configPath(), exception);
             }
         }
 
-        if (loaded == null) needsSave = true;
-        Data data = loaded == null ? new Data() : loaded;
-        apply(data);
-
-        if (loaded != null && loaded.configVersion < CONFIG_VERSION) {
-            if (loaded.configVersion < 2) {
-
-                renderDistanceChunks = Math.min(renderDistanceChunks, DEFAULT_RENDER_DISTANCE_CHUNKS);
-                maxVisibleBlocks = DEFAULT_MAX_VISIBLE_BLOCKS;
-                enabled = false;
-            }
-
-            needsSave = true;
-        }
-
+        apply(loaded == null ? new PersistedConfig() : loaded);
         indexedBlocks = selectedBlocks;
-        savedState = needsSave ? null : serialize();
-        if (needsSave) {
+        saveBaseline = missing ? null : serialize();
+        if (missing) {
             save();
         }
     }
 
     private static String serialize() {
-        Data data = new Data();
-        data.configVersion = CONFIG_VERSION;
+        PersistedConfig data = new PersistedConfig();
         data.enabled = enabled;
         data.renderDistanceChunks = renderDistanceChunks;
         data.maxVisibleBlocks = maxVisibleBlocks;
@@ -127,12 +133,13 @@ public final class ModConfig {
     }
 
     public static synchronized void save() {
+        // Other settings do not change which blocks are indexed.
         if (!indexedBlocks.equals(selectedBlocks)) {
             rebuildIndex.run();
             indexedBlocks = selectedBlocks;
         }
         String state = serialize();
-        if (state.equals(savedState)) return;
+        if (state.equals(saveBaseline)) return;
 
         try {
             Files.createDirectories(configPath().getParent());
@@ -143,13 +150,18 @@ public final class ModConfig {
             } catch (IOException unsupportedAtomicMove) {
                 Files.move(temporary, configPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-            savedState = state;
+            saveBaseline = state;
         } catch (IOException exception) {
             LOGGER.error("Could not save {}", configPath(), exception);
         }
     }
 
     public static void resetDefaults() {
+        restoreDefaults();
+        save();
+    }
+
+    private static void restoreDefaults() {
         enabled = DEFAULT_ENABLED;
         renderDistanceChunks = DEFAULT_RENDER_DISTANCE_CHUNKS;
         maxVisibleBlocks = DEFAULT_MAX_VISIBLE_BLOCKS;
@@ -157,7 +169,6 @@ public final class ModConfig {
         outlineMode = DEFAULT_OUTLINE_MODE;
         outlineColor = DEFAULT_OUTLINE_COLOR;
         selectedBlocks = Set.of();
-        save();
     }
 
     public static boolean matches(BlockState state) {
@@ -175,31 +186,14 @@ public final class ModConfig {
         return selected.contains(id.toString());
     }
 
-    private static void apply(Data data) {
+    private static void apply(PersistedConfig data) {
         enabled = data.enabled;
-        renderDistanceChunks = clamp(data.renderDistanceChunks, MIN_RENDER_DISTANCE_CHUNKS, MAX_RENDER_DISTANCE_CHUNKS);
-        maxVisibleBlocks = snap(data.maxVisibleBlocks, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS, VISIBLE_BLOCKS_STEP);
-        opacityPercent = snap(data.opacityPercent, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT, OPACITY_STEP);
+        renderDistanceChunks = RENDER_DISTANCE.normalize(data.renderDistanceChunks);
+        maxVisibleBlocks = VISIBLE_BLOCKS.normalize(data.maxVisibleBlocks);
+        opacityPercent = OPACITY.normalize(data.opacityPercent);
         outlineMode = data.outlineMode == null ? DEFAULT_OUTLINE_MODE : data.outlineMode;
         outlineColor = data.outlineColor == null ? DEFAULT_OUTLINE_COLOR : data.outlineColor;
         setSelectedBlocksInternal(data.selectedBlocks == null ? List.of() : data.selectedBlocks);
-    }
-
-    public static int rangeValue(double position, int min, int max, int step) {
-        return snap((int) Math.round(min + Math.max(0.0, Math.min(1.0, position)) * (max - min)), min, max, step);
-    }
-
-    public static double rangePosition(int value, int min, int max) {
-        return (clamp(value, min, max) - min) / (double) (max - min);
-    }
-
-    private static int snap(int value, int min, int max, int step) {
-        int clamped = clamp(value, min, max);
-        return clamp(min + Math.round((clamped - min) / (float) step) * step, min, max);
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     private static void setSelectedBlocksInternal(Collection<String> ids) {
@@ -211,7 +205,7 @@ public final class ModConfig {
 
             String id = raw.trim().toLowerCase(Locale.ROOT);
             Identifier identifier = Identifier.tryParse(id);
-            if (identifier != null && blockExists.test(identifier.toString())) {
+            if (identifier != null && blockExists.test(identifier)) {
                 normalized.add(identifier.toString());
             }
         }
@@ -233,7 +227,7 @@ public final class ModConfig {
     }
 
     public static void setRenderDistanceChunks(int value) {
-        renderDistanceChunks = clamp(value, MIN_RENDER_DISTANCE_CHUNKS, MAX_RENDER_DISTANCE_CHUNKS);
+        renderDistanceChunks = RENDER_DISTANCE.normalize(value);
     }
 
     public static int getMaxVisibleBlocks() {
@@ -241,7 +235,7 @@ public final class ModConfig {
     }
 
     public static void setMaxVisibleBlocks(int value) {
-        maxVisibleBlocks = snap(value, MIN_VISIBLE_BLOCKS, MAX_VISIBLE_BLOCKS, VISIBLE_BLOCKS_STEP);
+        maxVisibleBlocks = VISIBLE_BLOCKS.normalize(value);
     }
 
     public static int getOpacityPercent() {
@@ -249,7 +243,7 @@ public final class ModConfig {
     }
 
     public static void setOpacityPercent(int value) {
-        opacityPercent = snap(value, MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT, OPACITY_STEP);
+        opacityPercent = OPACITY.normalize(value);
     }
 
 
@@ -277,19 +271,8 @@ public final class ModConfig {
         setSelectedBlocksInternal(ids);
     }
 
-    public static void toggleSelectedBlock(String id) {
-        LinkedHashSet<String> updated = new LinkedHashSet<>(selectedBlocks);
-        Identifier parsed = id == null ? null : Identifier.tryParse(id.trim().toLowerCase(Locale.ROOT));
-        if (parsed == null) return;
-        String normalized = parsed.toString();
-        if (!updated.remove(normalized)) {
-            updated.add(normalized);
-        }
-        setSelectedBlocksInternal(updated);
-    }
-
-    private static final class Data {
-        int configVersion = 0;
+    private static final class PersistedConfig {
+        int configVersion = 3;
         boolean enabled = DEFAULT_ENABLED;
         int renderDistanceChunks = DEFAULT_RENDER_DISTANCE_CHUNKS;
         int maxVisibleBlocks = DEFAULT_MAX_VISIBLE_BLOCKS;

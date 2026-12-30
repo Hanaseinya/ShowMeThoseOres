@@ -7,7 +7,6 @@ import com.showmethoseores.config.OutlineMode;
 import com.showmethoseores.config.ModConfig;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
-import net.caffeinemc.mods.sodium.api.config.option.OptionFlag;
 import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.ModOptionsBuilder;
@@ -15,7 +14,6 @@ import net.caffeinemc.mods.sodium.api.config.structure.OptionPageBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-
 
 public final class SodiumConfig implements ConfigEntryPoint {
     private static final String NS = ShowMeThoseOresClient.MOD_ID;
@@ -47,8 +45,8 @@ public final class SodiumConfig implements ConfigEntryPoint {
                         .setTooltip(Component.translatable("showmethoseores.option.render_distance.tooltip"))
                         .setStorageHandler(storage)
                         .setDefaultValue(ModConfig.DEFAULT_RENDER_DISTANCE_CHUNKS)
-                        .setRange(ModConfig.MIN_RENDER_DISTANCE_CHUNKS,
-                                ModConfig.MAX_RENDER_DISTANCE_CHUNKS, 1)
+                        .setRange(ModConfig.RENDER_DISTANCE.min(),
+                                ModConfig.RENDER_DISTANCE.max(), ModConfig.RENDER_DISTANCE.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.chunks", value))
                         .setBinding(ModConfig::setRenderDistanceChunks,
                                 ModConfig::getRenderDistanceChunks)
@@ -58,8 +56,8 @@ public final class SodiumConfig implements ConfigEntryPoint {
                         .setTooltip(Component.translatable("showmethoseores.option.opacity.tooltip"))
                         .setStorageHandler(storage)
                         .setDefaultValue(ModConfig.DEFAULT_OPACITY_PERCENT)
-                        .setRange(ModConfig.MIN_OPACITY_PERCENT,
-                                ModConfig.MAX_OPACITY_PERCENT, ModConfig.OPACITY_STEP)
+                        .setRange(ModConfig.OPACITY.min(),
+                                ModConfig.OPACITY.max(), ModConfig.OPACITY.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.percent", value))
                         .setBinding(ModConfig::setOpacityPercent,
                                 ModConfig::getOpacityPercent)
@@ -69,8 +67,8 @@ public final class SodiumConfig implements ConfigEntryPoint {
                         .setTooltip(Component.translatable("showmethoseores.option.max_visible_blocks.tooltip"))
                         .setStorageHandler(storage)
                         .setDefaultValue(ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS)
-                        .setRange(ModConfig.MIN_VISIBLE_BLOCKS,
-                                ModConfig.MAX_VISIBLE_BLOCKS, ModConfig.VISIBLE_BLOCKS_STEP)
+                        .setRange(ModConfig.VISIBLE_BLOCKS.min(),
+                                ModConfig.VISIBLE_BLOCKS.max(), ModConfig.VISIBLE_BLOCKS.step())
                         .setValueFormatter(value -> Component.translatable("showmethoseores.value.blocks", value))
                         .setBinding(ModConfig::setMaxVisibleBlocks,
                                 ModConfig::getMaxVisibleBlocks)

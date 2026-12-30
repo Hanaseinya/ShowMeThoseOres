@@ -3,7 +3,7 @@
   "id": "showmethoseores",
   "version": "${version}",
   "name": "Show Me Those Ores",
-  "description": "Client-side X-ray overlay for any configured blocks. Draws targets through opaque terrain and entities in an independent always-on-top pass, with native Sodium Video Settings integration.",
+  "description": "Highlights selected blocks through terrain with configurable rendering and Sodium integration.",
   "authors": [
     "Hanaseinya"
   ],
