@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "com.showmethoseores.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "LevelChunkMixin",
+    "OptionsSubScreenAccessor",
+    "VideoSettingsScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

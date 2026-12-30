@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "showmethoseores",
+  "version": "${version}",
+  "name": "Show Me Those Ores",
+  "description": "Client-side X-ray overlay for any configured blocks. Draws targets through opaque terrain and entities in an independent always-on-top pass, with native Sodium Video Settings integration.",
+  "authors": [
+    "Hanaseinya"
+  ],
+  "license": "MIT",
+  "icon": "assets/showmethoseores/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.showmethoseores.client.ShowMeThoseOresClient"
+    ],
+    "sodium:config_api_user": [
+      "com.showmethoseores.client.integration.sodium.ShowMeThoseOresSodiumConfig"
+    ],
+    "fabric-client-gametest": [
+      "com.showmethoseores.client.gametest.ShowMeThoseOresClientGameTest"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "showmethoseores.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "sodium": ">=0.9.3"
+  }
+}
