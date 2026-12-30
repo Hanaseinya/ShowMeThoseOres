@@ -18,7 +18,6 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -36,7 +35,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
+import java.util.function.Predicate;
 
 public final class TargetBlockRenderer {
     private static final int FULL_BRIGHT = 0xF000F0;
@@ -60,6 +59,8 @@ public final class TargetBlockRenderer {
             return;
         }
 
+        BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
+        BlockColors colors = minecraft.getBlockColors();
         Vec3 camera = context.levelState().cameraRenderState.pos;
         Frustum frustum = context.levelState().cameraRenderState.cullFrustum;
         TargetBlockIndex.selectNear(
@@ -67,7 +68,8 @@ public final class TargetBlockRenderer {
                 ModConfig.getRenderDistanceChunks(),
                 frustum,
                 ModConfig.getMaxVisibleBlocks(),
-                SELECTION
+                SELECTION,
+                geometryFilter(level, models, colors)
         );
         if (SELECTION.size() == 0) {
             return;
@@ -81,15 +83,15 @@ public final class TargetBlockRenderer {
         BatchGeometry geometry = new BatchGeometry(
                 level,
                 camera,
-                minecraft.getModelManager().getBlockStateModelSet(),
-                minecraft.getBlockColors(),
+                models,
+                colors,
                 tintColor,
                 drawOutline,
                 ModConfig.getOutlineColor().argb()
         );
         PoseStack.Pose identityPose = context.poseStack().last().copy();
 
-
+        // Submit after world geometry so targets remain visible through blocks.
         collector.submitCustom(
                 SubmitRenderPhases.ALWAYS_ON_TOP,
                 new CustomFeatureRenderer.Submit(
@@ -132,12 +134,28 @@ public final class TargetBlockRenderer {
             tints[i] = tintSources.get(i).color(state);
         }
 
-        CachedModel result = new CachedModel(model, List.copyOf(parts), tints);
+        boolean hasGeometry = false;
+        for (BlockStateModelPart part : parts) {
+            if (!part.getQuads(null).isEmpty()) hasGeometry = true;
+            for (Direction direction : Direction.values()) {
+                if (!part.getQuads(direction).isEmpty()) hasGeometry = true;
+            }
+        }
+        CachedModel result = new CachedModel(model, List.copyOf(parts), tints, hasGeometry);
         MODEL_CACHE.put(state, result);
         return result;
     }
 
-    private record CachedModel(BlockStateModel model, List<BlockStateModelPart> parts, int[] tints) {
+    public static Predicate<BlockPos> geometryFilter(ClientLevel level, BlockStateModelSet models, BlockColors colors) {
+        return pos -> hasGeometry(models, colors, level.getBlockState(pos));
+    }
+
+    private static boolean hasGeometry(BlockStateModelSet models, BlockColors colors, BlockState state) {
+        if (state.getRenderShape() != RenderShape.MODEL) return false;
+        return getCachedModel(models, colors, state).hasGeometry();
+    }
+
+    private record CachedModel(BlockStateModel model, List<BlockStateModelPart> parts, int[] tints, boolean hasGeometry) {
     }
 
     private static final class BatchGeometry {
@@ -170,11 +188,10 @@ public final class TargetBlockRenderer {
             this.quadInstance.setLightCoords(FULL_BRIGHT);
             this.quadInstance.setOverlayCoords(OverlayTexture.NO_OVERLAY);
 
-
             for (int index = SELECTION.size() - 1; index >= 0; index--) {
                 BlockPos pos = SELECTION.position(index);
-                BlockState state = this.level.getBlockState(pos);
-                if (state.getRenderShape() != RenderShape.MODEL) {
+                BlockState state = this.modelState(pos);
+                if (state == null) {
                     continue;
                 }
 
@@ -194,13 +211,7 @@ public final class TargetBlockRenderer {
                         && Math.abs(relativeY) <= 0.5
                         && Math.abs(relativeZ) <= 0.5;
 
-                this.localPose.pushPose();
-                this.localPose.translate(
-                        pos.getX() - this.camera.x + offset.x,
-                        pos.getY() - this.camera.y + offset.y,
-                        pos.getZ() - this.camera.z + offset.z
-                );
-                PoseStack.Pose pose = this.localPose.last();
+                PoseStack.Pose pose = this.preparePose(pos, offset);
 
                 for (BlockStateModelPart part : cached.parts()) {
                     for (Direction direction : Direction.values()) {
@@ -238,8 +249,8 @@ public final class TargetBlockRenderer {
 
             for (int index = SELECTION.size() - 1; index >= 0; index--) {
                 BlockPos pos = SELECTION.position(index);
-                BlockState state = this.level.getBlockState(pos);
-                if (state.getRenderShape() != RenderShape.MODEL) {
+                BlockState state = this.modelState(pos);
+                if (state == null) {
                     continue;
                 }
 
@@ -249,13 +260,7 @@ public final class TargetBlockRenderer {
                 }
 
                 Vec3 offset = state.getOffset(pos);
-                this.localPose.pushPose();
-                this.localPose.translate(
-                        pos.getX() - this.camera.x + offset.x,
-                        pos.getY() - this.camera.y + offset.y,
-                        pos.getZ() - this.camera.z + offset.z
-                );
-                PoseStack.Pose pose = this.localPose.last();
+                PoseStack.Pose pose = this.preparePose(pos, offset);
 
                 shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
                     this.normal.set((float) (x2 - x1), (float) (y2 - y1), (float) (z2 - z1)).normalize();
@@ -270,6 +275,21 @@ public final class TargetBlockRenderer {
                 });
                 this.localPose.popPose();
             }
+        }
+
+        private BlockState modelState(BlockPos pos) {
+            BlockState state = this.level.getBlockState(pos);
+            return state.getRenderShape() == RenderShape.MODEL ? state : null;
+        }
+
+        private PoseStack.Pose preparePose(BlockPos pos, Vec3 offset) {
+            this.localPose.pushPose();
+            this.localPose.translate(
+                    pos.getX() - this.camera.x + offset.x,
+                    pos.getY() - this.camera.y + offset.y,
+                    pos.getZ() - this.camera.z + offset.z
+            );
+            return this.localPose.last();
         }
 
         private static boolean facesCamera(Direction direction, double relativeX, double relativeY, double relativeZ) {

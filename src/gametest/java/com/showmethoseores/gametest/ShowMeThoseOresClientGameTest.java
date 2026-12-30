@@ -1,6 +1,7 @@
 package com.showmethoseores.gametest;
 
 import com.showmethoseores.render.TargetBlockIndex;
+import com.showmethoseores.render.TargetBlockRenderer;
 import net.minecraft.world.phys.Vec3;
 import com.showmethoseores.ui.BlockSelectionScreen;
 import com.showmethoseores.ui.ConfigScreen;
@@ -12,8 +13,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,7 +24,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
-
+import java.util.function.Predicate;
 
 public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest {
     @Override
@@ -42,16 +43,13 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         context.waitTicks(2);
         context.takeScreenshot("showmethoseores-vanilla-video-settings");
 
-
         context.setScreen(() -> new ConfigScreen(null));
         context.waitTicks(2);
         context.takeScreenshot("showmethoseores-fallback-config");
 
-
         context.setScreen(ShowMeThoseOresClientGameTest::openSodiumVideoSettings);
         context.waitTicks(2);
         context.takeScreenshot("showmethoseores-sodium-video-settings");
-
 
         ModConfig.setSelectedBlocks(List.of(
                 "minecraft:diamond_ore",
@@ -107,7 +105,8 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
 
             int indexed = context.computeOnClient(client -> {
                 TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
-                TargetBlockIndex.selectNear(Vec3.atCenterOf(client.player.blockPosition()), 8, null, 256, selection);
+                TargetBlockIndex.selectNear(Vec3.atCenterOf(client.player.blockPosition()), 8, null, 256, selection,
+                        geometryFilter(client));
                 return selection.size();
             });
             if (indexed < 9) {
@@ -125,8 +124,52 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
                 throw new AssertionError("Overlay did not visibly render; changed pixels: " + changedPixels);
             }
 
+            testEmptyModelDoesNotConsumeBudget(context, singleplayer, base);
             stressTestDenseField(context, singleplayer, base);
         }
+    }
+
+    private static Predicate<BlockPos> geometryFilter(Minecraft client) {
+        return TargetBlockRenderer.geometryFilter(client.level,
+                client.getModelManager().getBlockStateModelSet(), client.getBlockColors());
+    }
+
+    private static void testEmptyModelDoesNotConsumeBudget(ClientGameTestContext context,
+                                                           TestSingleplayerContext singleplayer,
+                                                           BlockPos base) {
+        BlockState emptyModel = Blocks.CHEST.defaultBlockState();
+        BlockPos emptyPos = base.offset(0, 3, 0);
+        ModConfig.setSelectedBlocks(Set.of("minecraft:chest", "minecraft:diamond_ore"));
+        ModConfig.save();
+        TestServerConnection connection = singleplayer.getConnection();
+        singleplayer.getServer().computeOnServer(server -> {
+            connection.getServerLevel().setBlock(emptyPos, emptyModel, 3, 512);
+            return null;
+        });
+        context.waitTick();
+        connection.waitForClientboundPackets();
+        context.waitTicks(3);
+
+        context.computeOnClient(client -> {
+            var filter = geometryFilter(client);
+            BlockState actual = client.level.getBlockState(emptyPos);
+            if (!actual.is(Blocks.CHEST) || actual.getRenderShape() != RenderShape.MODEL || filter.test(emptyPos)) {
+                throw new AssertionError("Expected a chest with no baked geometry at " + emptyPos);
+            }
+            boolean[] sawEmpty = {false};
+            TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
+            TargetBlockIndex.selectNear(Vec3.atCenterOf(emptyPos), 8, null, 1, selection, pos -> {
+                if (pos.equals(emptyPos)) sawEmpty[0] = true;
+                return filter.test(pos);
+            });
+            if (!sawEmpty[0] || selection.size() != 1
+                    || !client.level.getBlockState(selection.position(0)).is(Blocks.DIAMOND_ORE)) {
+                throw new AssertionError("Empty model consumed the budget or a visible ore was not selected");
+            }
+            return null;
+        });
+        ModConfig.setSelectedBlocks(Set.of("minecraft:diamond_ore"));
+        ModConfig.save();
     }
 
     private static void stressTestDenseField(ClientGameTestContext context,
@@ -157,7 +200,8 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         int selected = context.computeOnClient(client -> {
             TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
             TargetBlockIndex.selectNear(client.player.position(), 4, null,
-                    ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS, selection);
+                    ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS, selection,
+                    geometryFilter(client));
             return selection.size();
         });
         if (selected != ModConfig.DEFAULT_MAX_VISIBLE_BLOCKS) {
@@ -170,7 +214,7 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
         context.waitTicks(30);
         int fps = context.computeOnClient(Minecraft::getFps);
         System.out.println("ShowMeThoseOres dense stress FPS: " + fps
-                + " with " + selected + " rendered target blocks");
+                + " with " + selected + " selected target blocks");
         Path stressRevealed = context.takeScreenshot("showmethoseores-stress-enabled");
 
         int changedPixels = countCentralDifference(stressHidden, stressRevealed);
@@ -192,13 +236,11 @@ public final class ShowMeThoseOresClientGameTest implements FabricClientGameTest
             }
         }
 
-
         for (int x = -3; x <= 3; x++) {
             for (int y = -1; y <= 5; y++) {
                 level.setBlock(base.offset(x, y, 2), stone, 3, 512);
             }
         }
-
 
         for (int x = -1; x <= 1; x++) {
             for (int y = 0; y <= 2; y++) {
