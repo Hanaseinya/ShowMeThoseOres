@@ -1,8 +1,9 @@
 # Show Me Those Ores
+## ~我超，透！~
 
 [English](README.en.md) · [下载（含预发布）](https://github.com/Hanaseinya/ShowMeThoseOres/releases) · [开发与发版](docs/development.md) · [测试指南](docs/testing.md)
 
-Minecraft Java 26.3 的 Fabric 客户端模组。选中方块后，隔着地形也能看到模型和描边。请仅在单人世界或明确允许透视的服务器使用。
+>Minecraft Java 26.3 的 Fabric 客户端模组。选中方块后，隔着地形也能看到模型和描边。请仅在单人世界或明确允许透视的服务器使用。
 
 ## 更新日志
 
@@ -32,7 +33,7 @@ Minecraft Java 26.3 的 Fabric 客户端模组。选中方块后，隔着地形�
 
 *截图来自 v1.0.0。*
 
-可设置搜索半径（2–16 区块，默认 4）、可见目标上限（256–4096，默认 1536）、不透明度（20%–100%，默认 85%）以及描边开关和颜色。目标过多时优先显示较近的方块。配置保存在 `config/showmethoseores.json`。
+可设置搜索半径（2–16 区块，默认 4）、可见目标上限（256–4096，默认 1536）、不透明度（20%–100%，默认 85%）以及描边开关和颜色。目标过多时优先渲染与玩家y轴偏差较小的目标。配置保存在 `config/showmethoseores.json`。
 
 透视只显示普通烘焙模型中的几何部分。仅靠特殊渲染器绘制的内容不会显示，实际效果还会受到资源包和光影影响。
 
