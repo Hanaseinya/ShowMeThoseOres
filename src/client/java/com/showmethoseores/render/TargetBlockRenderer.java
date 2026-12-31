@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -41,36 +42,68 @@ public final class TargetBlockRenderer {
     private static final int FULL_BRIGHT = 0xF000F0;
     private static final float OUTLINE_WIDTH = 1.75F;
     private static final int MAX_CACHED_STATES = 4096;
+    private static final double REFRESH_DISTANCE_SQUARED = 1.0;
+    private static final float REFRESH_ROTATION_DEGREES = 0.5F;
 
     private static final Map<BlockState, CachedModel> MODEL_CACHE = new HashMap<>();
     private static final TargetBlockIndex.Selection SELECTION = new TargetBlockIndex.Selection();
+    private static boolean selectionValid;
+    private static double selectionX;
+    private static double selectionY;
+    private static double selectionZ;
+    private static float selectionXRot;
+    private static float selectionYRot;
+    private static long selectionGeneration;
+    private static int selectionRadiusChunks;
+    private static int selectionMaxTargets;
+    private static BlockStateModelSet selectionModels;
+    private static BlockColors selectionColors;
 
     private TargetBlockRenderer() {
     }
 
     public static void onCollectSubmits(LevelRenderContext context) {
         if (!ModConfig.isEnabled()) {
+            selectionValid = false;
             return;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
-        if (level == null || context.levelState().cameraRenderState == null) {
+        CameraRenderState cameraState = context.levelState().cameraRenderState;
+        if (level == null || cameraState == null || cameraState.pos == null) {
+            selectionValid = false;
             return;
         }
 
         BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
         BlockColors colors = minecraft.getBlockColors();
-        Vec3 camera = context.levelState().cameraRenderState.pos;
-        Frustum frustum = context.levelState().cameraRenderState.cullFrustum;
-        TargetBlockIndex.selectNear(
-                camera,
-                ModConfig.getRenderDistanceChunks(),
-                frustum,
-                ModConfig.getMaxVisibleBlocks(),
-                SELECTION,
-                geometryFilter(level, models, colors)
-        );
+        Vec3 camera = cameraState.pos;
+        int radiusChunks = ModConfig.getRenderDistanceChunks();
+        int maxTargets = ModConfig.getMaxVisibleBlocks();
+        long generation = TargetBlockIndex.generation();
+        if (selectionNeedsRefresh(cameraState, camera, radiusChunks, maxTargets, models, colors, generation)) {
+            Frustum frustum = cameraState.cullFrustum;
+            TargetBlockIndex.selectNear(
+                    camera,
+                    radiusChunks,
+                    frustum,
+                    maxTargets,
+                    SELECTION,
+                    geometryFilter(level, models, colors)
+            );
+            selectionValid = true;
+            selectionX = camera.x;
+            selectionY = camera.y;
+            selectionZ = camera.z;
+            selectionXRot = cameraState.xRot;
+            selectionYRot = cameraState.yRot;
+            selectionGeneration = generation;
+            selectionRadiusChunks = radiusChunks;
+            selectionMaxTargets = maxTargets;
+            selectionModels = models;
+            selectionColors = colors;
+        }
         if (SELECTION.size() == 0) {
             return;
         }
@@ -111,6 +144,40 @@ public final class TargetBlockRenderer {
                     )
             );
         }
+    }
+
+    private static boolean selectionNeedsRefresh(CameraRenderState cameraState, Vec3 camera,
+                                                 int radiusChunks, int maxTargets,
+                                                 BlockStateModelSet models, BlockColors colors,
+                                                 long generation) {
+        if (!selectionValid
+                || selectionGeneration != generation
+                || selectionRadiusChunks != radiusChunks
+                || selectionMaxTargets != maxTargets
+                || selectionModels != models
+                || selectionColors != colors) {
+            return true;
+        }
+
+        double dx = camera.x - selectionX;
+        double dy = camera.y - selectionY;
+        double dz = camera.z - selectionZ;
+        if (dx * dx + dy * dy + dz * dz > REFRESH_DISTANCE_SQUARED) {
+            return true;
+        }
+
+        return Math.abs(cameraState.xRot - selectionXRot) >= REFRESH_ROTATION_DEGREES
+                || Math.abs(wrapDegrees(cameraState.yRot - selectionYRot)) >= REFRESH_ROTATION_DEGREES;
+    }
+
+    private static float wrapDegrees(float value) {
+        value %= 360.0F;
+        if (value >= 180.0F) {
+            value -= 360.0F;
+        } else if (value < -180.0F) {
+            value += 360.0F;
+        }
+        return value;
     }
 
     private static CachedModel getCachedModel(BlockStateModelSet models, BlockColors blockColors, BlockState state) {

@@ -15,27 +15,37 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 public final class TargetBlockIndex {
     private record ChunkTargets(LevelChunk chunk, List<BlockPos> targets) {
     }
 
+    private static final AtomicLong GENERATION = new AtomicLong();
     private static volatile ConcurrentHashMap<Long, ChunkTargets> chunks = new ConcurrentHashMap<>();
 
     private TargetBlockIndex() {
     }
 
+    public static long generation() {
+        return GENERATION.get();
+    }
+
     public static void onChunkLoad(ClientLevel level, LevelChunk chunk) {
         chunks.put(chunk.getPos().pack(), new ChunkTargets(chunk, indexChunk(chunk)));
+        GENERATION.incrementAndGet();
     }
 
     public static void onChunkUnload(ClientLevel level, LevelChunk chunk) {
-        chunks.remove(chunk.getPos().pack());
+        if (chunks.remove(chunk.getPos().pack()) != null) {
+            GENERATION.incrementAndGet();
+        }
     }
 
     public static void reset() {
         chunks = new ConcurrentHashMap<>();
+        GENERATION.incrementAndGet();
     }
 
     public static void rebuildLoaded() {
@@ -45,6 +55,7 @@ public final class TargetBlockIndex {
             rebuilt.put(entry.getKey(), new ChunkTargets(old.chunk(), indexChunk(old.chunk())));
         }
         chunks = rebuilt;
+        GENERATION.incrementAndGet();
     }
 
     public static void onBlockChanged(ClientLevel level, BlockPos pos, @Nullable BlockState oldState, BlockState newState) {
@@ -65,6 +76,7 @@ public final class TargetBlockIndex {
             updated.add(pos.immutable());
         }
         chunks.put(key, new ChunkTargets(existing.chunk(), List.copyOf(updated)));
+        GENERATION.incrementAndGet();
     }
 
     public static void selectNear(Vec3 camera, int radiusChunks, @Nullable Frustum frustum,
