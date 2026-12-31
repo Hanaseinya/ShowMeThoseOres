@@ -50,24 +50,61 @@ class TargetBlockIndexTest {
         selection.prepare(1);
         var empty = new BlockPos(0, 0, 0);
         var visible = new BlockPos(1, 0, 0);
-        selection.offer(empty, 0, pos -> false);
-        selection.offer(visible, 1, pos -> true);
-        selection.offer(new BlockPos(2, 0, 0), 2, pos -> { fail("distant candidate checked"); return true; });
+        selection.offer(empty, 0, 0, pos -> false);
+        selection.offer(visible, 1, 1, pos -> true);
+        selection.offer(new BlockPos(2, 0, 0), 2, 2, pos -> { fail("distant candidate checked"); return true; });
         assertEquals(1, selection.size());
         assertEquals(visible, selection.position(0));
+    }
+
+    @Test void verticalOffsetOutranksDistanceAndUsesDistanceAsTieBreaker() {
+        TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
+        selection.prepare(4);
+        BlockPos distantSameLevel = new BlockPos(100, 0, 0);
+        BlockPos twoLevelsAway = new BlockPos(0, 2, 0);
+        BlockPos oneLevelAway = new BlockPos(0, 1, 0);
+        BlockPos nearestSameLevel = new BlockPos(0, 0, 1);
+        selection.offer(distantSameLevel, 0, 10000, pos -> true);
+        selection.offer(twoLevelsAway, 2, 4, pos -> true);
+        selection.offer(oneLevelAway, 1, 4, pos -> true);
+        selection.offer(nearestSameLevel, 0, 1, pos -> true);
+        selection.sortAscending();
+
+        assertEquals(nearestSameLevel, selection.position(0));
+        assertEquals(distantSameLevel, selection.position(1));
+        assertEquals(oneLevelAway, selection.position(2));
+        assertEquals(twoLevelsAway, selection.position(3));
+    }
+
+    @Test void budgetRetainsSmallestVerticalOffsetsThenNearest() {
+        TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
+        selection.prepare(2);
+        BlockPos veryHigh = new BlockPos(0, 5, 0);
+        BlockPos farSameLevel = new BlockPos(100, 0, 0);
+        BlockPos nearSameLevel = new BlockPos(0, 0, 1);
+        BlockPos oneLevelAway = new BlockPos(0, 1, 0);
+        selection.offer(veryHigh, 5, 1, pos -> true);
+        selection.offer(farSameLevel, 0, 10000, pos -> true);
+        selection.offer(nearSameLevel, 0, 1, pos -> true);
+        selection.offer(oneLevelAway, 1, 1, pos -> true);
+        selection.sortAscending();
+
+        assertEquals(2, selection.size());
+        assertEquals(nearSameLevel, selection.position(0));
+        assertEquals(farSameLevel, selection.position(1));
     }
 
     @Test void reusedSelectionRespectsLowerLimitAndKeepsNearestTargets() {
         TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
         selection.prepare(4096);
         for (int x = 0; x < 500; x++) {
-            selection.offer(new BlockPos(x, 0, 0), x, pos -> true);
+            selection.offer(new BlockPos(x, 0, 0), 0, x, pos -> true);
         }
         selection.sortAscending();
 
         selection.prepare(256);
         for (int x = 499; x >= 0; x--) {
-            selection.offer(new BlockPos(x, 0, 0), x, pos -> true);
+            selection.offer(new BlockPos(x, 0, 0), 0, x, pos -> true);
         }
         selection.sortAscending();
 

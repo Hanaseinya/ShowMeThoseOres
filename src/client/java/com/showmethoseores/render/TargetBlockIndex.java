@@ -117,7 +117,7 @@ public final class TargetBlockIndex {
                         continue;
                     }
 
-                    output.offer(pos, distanceSquared, renderable);
+                    output.offer(pos, Math.abs(dy), distanceSquared, renderable);
                 }
             }
         }
@@ -146,6 +146,7 @@ public final class TargetBlockIndex {
 
     public static final class Selection {
         private long[] positions = new long[0];
+        private double[] priorities = new double[0];
         private double[] distances = new double[0];
         private int size;
         // Retained capacity can exceed the current frame's limit.
@@ -162,15 +163,16 @@ public final class TargetBlockIndex {
         void prepare(int capacity) {
             if (this.positions.length < capacity) {
                 this.positions = new long[capacity];
+                this.priorities = new double[capacity];
                 this.distances = new double[capacity];
             }
             this.size = 0;
             this.limit = Math.max(0, capacity);
         }
 
-        void offer(BlockPos pos, double distanceSquared, Predicate<BlockPos> renderable) {
+        void offer(BlockPos pos, double priority, double distanceSquared, Predicate<BlockPos> renderable) {
             // Reject distant candidates before checking model geometry.
-            if (this.size >= this.limit && (this.size == 0 || distanceSquared >= this.distances[0])) {
+            if (this.size >= this.limit && (this.size == 0 || this.notBetterThanWorst(priority, distanceSquared))) {
                 return;
             }
             if (!renderable.test(pos)) {
@@ -179,10 +181,12 @@ public final class TargetBlockIndex {
             if (this.size < this.limit) {
                 int index = this.size++;
                 this.positions[index] = pos.asLong();
+                this.priorities[index] = priority;
                 this.distances[index] = distanceSquared;
                 this.siftUp(index);
             } else {
                 this.positions[0] = pos.asLong();
+                this.priorities[0] = priority;
                 this.distances[0] = distanceSquared;
                 this.siftDown(0, this.size);
             }
@@ -197,10 +201,16 @@ public final class TargetBlockIndex {
             }
         }
 
+        private boolean notBetterThanWorst(double priority, double distanceSquared) {
+            int priorityComparison = Double.compare(priority, this.priorities[0]);
+            return priorityComparison > 0
+                    || (priorityComparison == 0 && distanceSquared >= this.distances[0]);
+        }
+
         private void siftUp(int index) {
             while (index > 0) {
                 int parent = (index - 1) >>> 1;
-                if (this.distances[parent] >= this.distances[index]) {
+                if (!this.worse(index, parent)) {
                     break;
                 }
                 this.swap(parent, index);
@@ -216,19 +226,28 @@ public final class TargetBlockIndex {
                 }
 
                 int right = left + 1;
-                int largest = right < length && this.distances[right] > this.distances[left] ? right : left;
-                if (this.distances[index] >= this.distances[largest]) {
+                int worst = right < length && this.worse(right, left) ? right : left;
+                if (!this.worse(worst, index)) {
                     return;
                 }
-                this.swap(index, largest);
-                index = largest;
+                this.swap(index, worst);
+                index = worst;
             }
+        }
+
+        private boolean worse(int first, int second) {
+            int priorityComparison = Double.compare(this.priorities[first], this.priorities[second]);
+            return priorityComparison > 0
+                    || (priorityComparison == 0 && this.distances[first] > this.distances[second]);
         }
 
         private void swap(int first, int second) {
             long packed = this.positions[first];
             this.positions[first] = this.positions[second];
             this.positions[second] = packed;
+            double priority = this.priorities[first];
+            this.priorities[first] = this.priorities[second];
+            this.priorities[second] = priority;
             double distance = this.distances[first];
             this.distances[first] = this.distances[second];
             this.distances[second] = distance;
