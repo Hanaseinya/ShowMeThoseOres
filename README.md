@@ -4,6 +4,14 @@
 
 Minecraft Java 26.3 的 Fabric 客户端模组。选中方块后，隔着地形也能看到模型和描边。请仅在单人世界或明确允许透视的服务器使用。
 
+## 更新日志
+
+### 12/31/26
+优化了渲染机制
+### 12/30/26
+优化了渲染机制
+
+## 模组效果
 | 关闭透视 | 开启透视 |
 | --- | --- |
 | ![石墙遮挡矿石](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-disabled.png) | ![石墙后显示九个钻石矿石](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-enabled.png) |
