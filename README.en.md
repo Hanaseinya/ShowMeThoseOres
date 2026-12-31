@@ -1,9 +1,11 @@
 # Show Me Those Ores
+## ~r u hacking?~
 
 [中文](README.md) · [Downloads including prereleases](https://github.com/Hanaseinya/ShowMeThoseOres/releases)
 
-See selected blocks through terrain in Minecraft Java 26.3. Use this client-side Fabric mod in single-player or on servers that allow it.
+>See selected blocks through terrain in Minecraft Java 26.3. Use this client-side Fabric mod in single-player or on servers that allow it.
 
+## Preview
 | Off (v1.0.0) | On (v1.0.0) |
 | --- | --- |
 | ![Stone wall](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-disabled.png) | ![Diamond ore behind the wall](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-enabled.png) |
