@@ -57,25 +57,24 @@ class TargetBlockIndexTest {
         assertEquals(visible, selection.position(0));
     }
 
-    @Test void verticalOffsetOutranksDistanceAndUsesDistanceAsTieBreaker() {
+    @Test void xyzDeviationOutranksDistanceAndUsesDistanceAsTieBreaker() {
         TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
         selection.prepare(4);
-        BlockPos distantSameLevel = new BlockPos(100, 0, 0);
-        BlockPos twoLevelsAway = new BlockPos(0, 2, 0);
-        BlockPos oneLevelAway = new BlockPos(0, 1, 0);
-        BlockPos nearestSameLevel = new BlockPos(0, 0, 1);
-        selection.offer(distantSameLevel, 0, 10000, pos -> true);
-        selection.offer(twoLevelsAway, 2, 4, pos -> true);
-        selection.offer(oneLevelAway, 1, 4, pos -> true);
-        selection.offer(nearestSameLevel, 0, 1, pos -> true);
+        BlockPos lowDeviationDistant = new BlockPos(100, 0, 0);
+        BlockPos deviationTwo = new BlockPos(0, 2, 0);
+        BlockPos deviationOne = new BlockPos(0, 1, 0);
+        BlockPos lowDeviationNear = new BlockPos(0, 0, 1);
+        selection.offer(lowDeviationDistant, 0, 10000, pos -> true);
+        selection.offer(deviationTwo, 2, 4, pos -> true);
+        selection.offer(deviationOne, 1, 4, pos -> true);
+        selection.offer(lowDeviationNear, 0, 1, pos -> true);
         selection.sortAscending();
 
-        assertEquals(nearestSameLevel, selection.position(0));
-        assertEquals(distantSameLevel, selection.position(1));
-        assertEquals(oneLevelAway, selection.position(2));
-        assertEquals(twoLevelsAway, selection.position(3));
+        assertEquals(lowDeviationNear, selection.position(0));
+        assertEquals(lowDeviationDistant, selection.position(1));
+        assertEquals(deviationOne, selection.position(2));
+        assertEquals(deviationTwo, selection.position(3));
     }
-
     @Test void budgetRetainsSmallestVerticalOffsetsThenNearest() {
         TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
         selection.prepare(2);
