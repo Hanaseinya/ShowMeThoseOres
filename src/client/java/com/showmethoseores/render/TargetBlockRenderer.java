@@ -19,11 +19,13 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
@@ -45,6 +47,8 @@ public final class TargetBlockRenderer {
     private static final double REFRESH_DISTANCE_SQUARED = 0.25;
     private static final float REFRESH_ROTATION_DEGREES = 0.5F;
 
+    private static final Identifier BLOCK_ATLAS = Identifier.withDefaultNamespace("textures/atlas/blocks.png");
+    private static final RenderType SEE_THROUGH_BLOCKS = RenderTypes.textSeeThrough(BLOCK_ATLAS);
     private static final Map<BlockState, CachedModel> MODEL_CACHE = new HashMap<>();
     private static final TargetBlockIndex.Selection SELECTION = new TargetBlockIndex.Selection();
     private static boolean selectionValid;
