@@ -42,7 +42,7 @@ public final class TargetBlockRenderer {
     private static final int FULL_BRIGHT = 0xF000F0;
     private static final float OUTLINE_WIDTH = 1.75F;
     private static final int MAX_CACHED_STATES = 4096;
-    private static final double REFRESH_DISTANCE_SQUARED = 1.0;
+    private static final double REFRESH_DISTANCE_SQUARED = 0.25;
     private static final float REFRESH_ROTATION_DEGREES = 0.5F;
 
     private static final Map<BlockState, CachedModel> MODEL_CACHE = new HashMap<>();
