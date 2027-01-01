@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.showmethoseores.config.OutlineMode;
 import com.showmethoseores.config.ModConfig;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricOrderedSubmitNodeCollector;
 import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -51,6 +52,7 @@ public final class TargetBlockRenderer {
     private static final RenderType SEE_THROUGH_BLOCKS = RenderTypes.textSeeThrough(BLOCK_ATLAS);
     private static final Map<BlockState, CachedModel> MODEL_CACHE = new HashMap<>();
     private static final TargetBlockIndex.Selection SELECTION = new TargetBlockIndex.Selection();
+    private static final LongOpenHashSet SELECTED_POSITIONS = new LongOpenHashSet();
     private static boolean selectionValid;
     private static double selectionX;
     private static double selectionY;
@@ -107,6 +109,10 @@ public final class TargetBlockRenderer {
             selectionMaxTargets = maxTargets;
             selectionModels = models;
             selectionColors = colors;
+            SELECTED_POSITIONS.clear();
+            for (int index = 0; index < SELECTION.size(); index++) {
+                SELECTED_POSITIONS.add(SELECTION.position(index).asLong());
+            }
         }
         if (SELECTION.size() == 0) {
             return;
