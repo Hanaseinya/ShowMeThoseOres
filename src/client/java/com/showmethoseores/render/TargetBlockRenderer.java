@@ -245,6 +245,7 @@ public final class TargetBlockRenderer {
         private final boolean drawOutline;
         private final int outlineColor;
         private final LongOpenHashSet selectedPositions;
+        private final BlockPos.MutableBlockPos neighborPos = new BlockPos.MutableBlockPos();
         private final PoseStack localPose = new PoseStack();
         private final QuadInstance quadInstance = new QuadInstance();
         private final Vector3f normal = new Vector3f();
@@ -280,6 +281,8 @@ public final class TargetBlockRenderer {
                     continue;
                 }
 
+                boolean solid = state.isSolidRender();
+                long packedPos = pos.asLong();
                 Vec3 offset = state.getOffset(pos);
                 double blockCenterX = pos.getX() + 0.5 + offset.x;
                 double blockCenterY = pos.getY() + 0.5 + offset.y;
@@ -298,6 +301,9 @@ public final class TargetBlockRenderer {
                         if (!cameraInsideBlock && !facesCamera(direction, relativeX, relativeY, relativeZ)) {
                             continue;
                         }
+                        if (solid && this.hiddenBySelectedSolidNeighbor(packedPos, direction)) {
+                            continue;
+                        }
 
                         for (BakedQuad quad : part.getQuads(direction)) {
                             this.putQuad(consumer, pose, quad, cached.tints());
@@ -311,6 +317,14 @@ public final class TargetBlockRenderer {
 
                 this.localPose.popPose();
             }
+        }
+
+        private boolean hiddenBySelectedSolidNeighbor(long packedPos, Direction direction) {
+            long neighbor = BlockPos.offset(packedPos, direction);
+            if (!this.selectedPositions.contains(neighbor)) {
+                return false;
+            }
+            return this.level.getBlockState(this.neighborPos.set(neighbor)).isSolidRender();
         }
 
         private void putQuad(VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad, int[] tints) {
