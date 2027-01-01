@@ -7,54 +7,98 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
-  release:
+  check-head:
     if: github.repository == 'Hanaseinya/ShowMeThoseOres'
     needs: ci
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      actions: write
+    outputs:
+      current: ${{ steps.head.outputs.current }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Detect version change
-        id: version
-        shell: pwsh
+      - name: Discard superseded builds before entering the release queue
+        id: head
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          if ($env:BEFORE -match '^0+$') { throw 'Cannot compare version without previous commit' }
-          $previous = git show "$($env:BEFORE):gradle.properties" 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            "changed=false" >> $env:GITHUB_OUTPUT
-            "tag=" >> $env:GITHUB_OUTPUT
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          head_sha=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            gh api "$repo/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "jars") | .id' > stale-ids
+            while read -r artifact_id; do
+              gh api --method DELETE "$repo/actions/artifacts/$artifact_id"
+            done < stale-ids
             exit 0
-          }
-          $oldVersion = & ./scripts/get-version.ps1 -Text ($previous -join "`n")
-          $newVersion = & ./scripts/get-version.ps1 -Text (Get-Content -Raw gradle.properties)
-          "changed=$($oldVersion -cne $newVersion)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-          "tag=v$newVersion" >> $env:GITHUB_OUTPUT
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+  release:
+    needs: check-head
+    if: needs.check-head.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    concurrency:
+      group: rolling-prerelease
+      cancel-in-progress: false
+    steps:
       - uses: actions/download-artifact@v4
-        if: steps.version.outputs.changed == 'true'
         with:
           name: jars
           path: artifacts
-      - name: Create prerelease
-        if: steps.version.outputs.changed == 'true'
-        shell: bash
+      - name: Publish the current main build
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          COMMIT: ${{ github.sha }}
+        shell: bash
         run: |
           set -euo pipefail
-          response=$(gh api -i "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>&1) && status=0 || status=$?
-          if [ "$status" -eq 0 ]; then
-            echo "Tag $TAG already exists; leaving it untouched."
+          repo="repos/$GITHUB_REPOSITORY"
+          head_sha=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            gh api "$repo/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "jars") | .id' > stale-ids
+            while read -r artifact_id; do
+              gh api --method DELETE "$repo/actions/artifacts/$artifact_id"
+            done < stale-ids
             exit 0
           fi
-          if ! printf '%s\n' "$response" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
-            printf '%s\n' "$response" >&2
-            exit "$status"
-          fi
-          gh release create "$TAG" artifacts/*.jar --target "$COMMIT" --prerelease --generate-notes
+          tag="build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" artifacts/*.jar --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "Latest build · ${GITHUB_SHA:0:7}" \
+            --notes "Built from $GITHUB_REPOSITORY@$GITHUB_SHA by [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Remove previous automated prereleases and build artifacts
+        if: steps.publish.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_TAG: ${{ steps.publish.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api --paginate "$repo/releases?per_page=100" --jq '
+            .[] | select(.prerelease and (.draft | not) and .author.login == "github-actions[bot]")
+            | .tag_name | select(. == "v1.0.1" or test("^build-[0-9]+-[0-9]+$"))' > old-tags
+          while read -r tag; do
+            if [[ "$tag" != "$CURRENT_TAG" ]]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            fi
+          done < old-tags
+
+          gh api --paginate "$repo/actions/artifacts?name=jars&per_page=100" --jq '
+            .artifacts[] | select(.workflow_run.head_branch == "main")
+            | [.id, .workflow_run.id] | @tsv' > artifacts.tsv
+          while read -r artifact_id run_id; do
+            if [[ "$run_id" == "$GITHUB_RUN_ID" ]]; then continue; fi
+            number=$(gh api "$repo/actions/runs/$run_id" --jq '
+              select(.path == ".github/workflows/release.yml" and .event == "push" and .status == "completed")
+              | .run_number')
+            if [[ -n "$number" ]] && (( number < GITHUB_RUN_NUMBER )); then
+              gh api --method DELETE "$repo/actions/artifacts/$artifact_id"
+            fi
+          done < artifacts.tsv

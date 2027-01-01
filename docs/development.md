@@ -17,8 +17,8 @@
 
 ## 发布
 
-修改 [gradle.properties](../gradle.properties) 的 `mod_version`，将变更合入上游 `main`。
+每次推送到 `main` 都会运行 [CI](../.github/workflows/ci.yml)，构建并执行单元测试、语言键对照和 JAR 检查。PR 只运行 CI。发布构建无需修改 `mod_version`。
 
-[CI](../.github/workflows/ci.yml) 在 PR 和主分支推送时运行构建、单元测试、语言键对照和 JAR 检查。检查通过且版本号变化时，[发布工作流](../.github/workflows/release.yml) 在 `Hanaseinya/ShowMeThoseOres` 创建预发布，自动生成说明并附上两个 JAR。
+[发布工作流](../.github/workflows/release.yml) 在上游仓库排队发布。发布前检查 `main`，若已有更新提交，则跳过本次发布并清理本次产物。请在 [Releases](https://github.com/Hanaseinya/ShowMeThoseOres/releases) 中查找 **Latest build**，其中包含成品和源码 JAR。
 
-发布任务需要 `contents: write`。已有的 `v<版本>` 标签会跳过，查询标签出错时流程中止。
+新预发布成功后，工作流清理旧的自动预发布及其标签（`build-<运行 ID>-<尝试次数>` 和旧版 `v1.0.1`），以及本工作流已完成的更早主分支 `jars` 构建产物。正式版、手动发布和运行日志保留。发布任务需要 `contents: write` 和 `actions: write`。
