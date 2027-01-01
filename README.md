@@ -15,7 +15,7 @@
 ## 模组效果
 | 关闭透视 | 开启透视 |
 | --- | --- |
-| ![石墙遮挡矿石](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-disabled.png) | ![石墙后显示九个钻石矿石](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-enabled.png) |
+| ![石墙遮挡矿石](docs/screenshots/overlay-disabled.png) | ![石墙后显示九个钻石矿石](docs/screenshots/overlay-enabled.png) |
 
 ## 安装
 
@@ -29,7 +29,7 @@
 
 首次使用时透视关闭，目标列表为空。打开方块选择器，搜索方块，点击左栏添加、右栏移除，也可以直接选择“常用矿物”。完成后启用透视。
 
-![方块选择器，左侧为可选方块，右侧为已选方块](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/block-picker.png)
+![方块选择器，左侧为可选方块，右侧为已选方块](docs/screenshots/block-picker.png)
 
 *截图来自 v1.0.0。*
 

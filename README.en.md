@@ -8,7 +8,7 @@
 ## Preview
 | Off (v1.0.0) | On (v1.0.0) |
 | --- | --- |
-| ![Stone wall](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-disabled.png) | ![Diamond ore behind the wall](https://raw.githubusercontent.com/Hanaseinya/ShowMeThoseOres/v1.0.0/docs/screenshots/overlay-enabled.png) |
+| ![Stone wall](docs/screenshots/overlay-disabled.png) | ![Diamond ore behind the wall](docs/screenshots/overlay-enabled.png) |
 
 1. Install Java 25 and Fabric Loader 0.20.1 or newer. Put [Fabric API](https://modrinth.com/mod/fabric-api) for Minecraft 26.3 and `showmethoseores-<version>.jar` in your instance’s `mods/` folder. Sodium is optional.
 2. Open **Options → Video Settings → Show Me Those Ores**. Without Sodium, scroll to the bottom of Video Settings.
