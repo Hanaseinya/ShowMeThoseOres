@@ -133,7 +133,7 @@ public final class TargetBlockRenderer {
                 SubmitRenderPhases.ALWAYS_ON_TOP,
                 new CustomFeatureRenderer.Submit(
                         identityPose,
-                        RenderTypes.translucentMovingBlock(),
+                        SEE_THROUGH_BLOCKS,
                         geometry::emitBlocks
                 )
         );
