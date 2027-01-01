@@ -117,7 +117,7 @@ public final class TargetBlockIndex {
                         continue;
                     }
 
-                    output.offer(pos, Math.abs(dy), distanceSquared, renderable);
+                    output.offer(pos, Math.abs(dx) + Math.abs(dy) + Math.abs(dz), distanceSquared, renderable);
                 }
             }
         }
