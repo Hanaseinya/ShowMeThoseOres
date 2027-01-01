@@ -19,6 +19,6 @@
 
 每次推送到 `main` 都会运行 [CI](../.github/workflows/ci.yml)，构建并执行单元测试、语言键对照和 JAR 检查。PR 只运行 CI。发布构建无需修改 `mod_version`。
 
-[发布工作流](../.github/workflows/release.yml) 在上游仓库排队发布。发布前检查 `main`，若已有更新提交，则跳过本次发布并清理本次产物。请在 [Releases](https://github.com/Hanaseinya/ShowMeThoseOres/releases) 中查找 **Latest build**，其中包含成品和源码 JAR。
+[发布工作流](../.github/workflows/release.yml) 在上游仓库发布。发布前检查 `main`，若已有更新提交，则跳过本次发布并清理本次产物。请在 [Releases](https://github.com/Hanaseinya/ShowMeThoseOres/releases) 中查找 **Latest build**，其中包含成品和源码 JAR。
 
-新预发布成功后，工作流清理旧的自动预发布及其标签（`build-<运行 ID>-<尝试次数>` 和旧版 `v1.0.1`），以及本工作流已完成的更早主分支 `jars` 构建产物。正式版、手动发布和运行日志保留。发布任务需要 `contents: write` 和 `actions: write`。
+新预发布成功后，清理任务按工作流运行序号和重试次数保留最新构建，删除旧的自动预发布及其标签（`build-<运行序号>-<尝试次数>`），以及本工作流已完成或已发布的更早主分支 `jars` 构建产物。正式版、手动发布和运行日志保留。发布任务需要 `contents: write` 和 `actions: write`。

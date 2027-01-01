@@ -7,44 +7,15 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
-  check-head:
+  release:
     if: github.repository == 'Hanaseinya/ShowMeThoseOres'
     needs: ci
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      actions: write
-    outputs:
-      current: ${{ steps.head.outputs.current }}
-    steps:
-      - name: Discard superseded builds before entering the release queue
-        id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY"
-          head_sha=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
-          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
-            echo "Skipping superseded commit $GITHUB_SHA"
-            gh api "$repo/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "jars") | .id' > stale-ids
-            while read -r artifact_id; do
-              gh api --method DELETE "$repo/actions/artifacts/$artifact_id"
-            done < stale-ids
-            exit 0
-          fi
-          echo "current=true" >> "$GITHUB_OUTPUT"
-  release:
-    needs: check-head
-    if: needs.check-head.outputs.current == 'true'
-    runs-on: ubuntu-latest
-    permissions:
       contents: write
       actions: write
-    concurrency:
-      group: rolling-prerelease
-      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -67,38 +38,56 @@ jobs:
             done < stale-ids
             exit 0
           fi
-          tag="build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tag="build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" artifacts/*.jar --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "Latest build · ${GITHUB_SHA:0:7}" \
             --notes "Built from $GITHUB_REPOSITORY@$GITHUB_SHA by [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Remove previous automated prereleases and build artifacts
-        if: steps.publish.outputs.tag != ''
+
+  cleanup:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    # Any queued cleanup can reconcile all published builds, regardless of CI finish order.
+    concurrency:
+      group: rolling-prerelease-cleanup
+      cancel-in-progress: false
+    steps:
+      - name: Keep the highest published run number and attempt
         env:
           GH_TOKEN: ${{ github.token }}
-          CURRENT_TAG: ${{ steps.publish.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
           gh api --paginate "$repo/releases?per_page=100" --jq '
             .[] | select(.prerelease and (.draft | not) and .author.login == "github-actions[bot]")
-            | .tag_name | select(. == "v1.0.1" or test("^build-[0-9]+-[0-9]+$"))' > old-tags
+            | .tag_name | select(test("^build-[0-9]+-[0-9]+$"))' > tags
+          # The first rolling build used the run ID instead of the workflow run number.
+          legacy=build-53101855509-1
+          latest=$(awk -v old="$legacy" '$0 != old' tags | sort -Vr | sed -n '1p')
+          [[ -n "$latest" ]] || { echo "No rolling release found"; exit 1; }
+          IFS=- read -r _ latest_number _ <<< "$latest"
           while read -r tag; do
-            if [[ "$tag" != "$CURRENT_TAG" ]]; then
+            if [[ "$tag" != "$latest" ]]; then
               gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
             fi
-          done < old-tags
+          done < tags
 
           gh api --paginate "$repo/actions/artifacts?name=jars&per_page=100" --jq '
             .artifacts[] | select(.workflow_run.head_branch == "main")
             | [.id, .workflow_run.id] | @tsv' > artifacts.tsv
           while read -r artifact_id run_id; do
-            if [[ "$run_id" == "$GITHUB_RUN_ID" ]]; then continue; fi
-            number=$(gh api "$repo/actions/runs/$run_id" --jq '
-              select(.path == ".github/workflows/release.yml" and .event == "push" and .status == "completed")
-              | .run_number')
-            if [[ -n "$number" ]] && (( number < GITHUB_RUN_NUMBER )); then
+            # A previous run may still be finishing cleanup after publishing its JARs.
+            details=$(gh api "$repo/actions/runs/$run_id" --jq '
+              select(.path == ".github/workflows/release.yml" and .event == "push")
+              | [.run_number, .status] | @tsv')
+            [[ -n "$details" ]] || continue
+            read -r number status <<< "$details"
+            if (( number < latest_number )) && { [[ "$status" == completed ]] || grep -q "^build-$number-" tags; }; then
               gh api --method DELETE "$repo/actions/artifacts/$artifact_id"
             fi
           done < artifacts.tsv
