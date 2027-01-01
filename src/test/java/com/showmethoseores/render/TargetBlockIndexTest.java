@@ -75,22 +75,23 @@ class TargetBlockIndexTest {
         assertEquals(deviationOne, selection.position(2));
         assertEquals(deviationTwo, selection.position(3));
     }
-    @Test void budgetRetainsSmallestVerticalOffsetsThenNearest() {
+
+    @Test void budgetRetainsSmallestXyzDeviationsThenNearest() {
         TargetBlockIndex.Selection selection = new TargetBlockIndex.Selection();
         selection.prepare(2);
-        BlockPos veryHigh = new BlockPos(0, 5, 0);
-        BlockPos farSameLevel = new BlockPos(100, 0, 0);
-        BlockPos nearSameLevel = new BlockPos(0, 0, 1);
-        BlockPos oneLevelAway = new BlockPos(0, 1, 0);
-        selection.offer(veryHigh, 5, 1, pos -> true);
-        selection.offer(farSameLevel, 0, 10000, pos -> true);
-        selection.offer(nearSameLevel, 0, 1, pos -> true);
-        selection.offer(oneLevelAway, 1, 1, pos -> true);
+        BlockPos deviationFive = new BlockPos(0, 5, 0);
+        BlockPos lowDeviationFar = new BlockPos(100, 0, 0);
+        BlockPos lowDeviationNear = new BlockPos(0, 0, 1);
+        BlockPos deviationOne = new BlockPos(0, 1, 0);
+        selection.offer(deviationFive, 5, 1, pos -> true);
+        selection.offer(lowDeviationFar, 0, 10000, pos -> true);
+        selection.offer(lowDeviationNear, 0, 1, pos -> true);
+        selection.offer(deviationOne, 1, 1, pos -> true);
         selection.sortAscending();
 
         assertEquals(2, selection.size());
-        assertEquals(nearSameLevel, selection.position(0));
-        assertEquals(farSameLevel, selection.position(1));
+        assertEquals(lowDeviationNear, selection.position(0));
+        assertEquals(lowDeviationFar, selection.position(1));
     }
 
     @Test void reusedSelectionRespectsLowerLimitAndKeepsNearestTargets() {
