@@ -130,7 +130,8 @@ public final class TargetBlockRenderer {
                 colors,
                 tintColor,
                 drawOutline,
-                ModConfig.getOutlineColor().argb()
+                ModConfig.getOutlineColor().argb(),
+                SELECTED_POSITIONS
         );
         PoseStack.Pose identityPose = context.poseStack().last().copy();
 
@@ -243,13 +244,14 @@ public final class TargetBlockRenderer {
         private final int baseTintColor;
         private final boolean drawOutline;
         private final int outlineColor;
+        private final LongOpenHashSet selectedPositions;
         private final PoseStack localPose = new PoseStack();
         private final QuadInstance quadInstance = new QuadInstance();
         private final Vector3f normal = new Vector3f();
 
         private BatchGeometry(ClientLevel level, Vec3 camera, BlockStateModelSet models,
                               BlockColors blockColors, int baseTintColor, boolean drawOutline,
-                              int outlineColor) {
+                              int outlineColor, LongOpenHashSet selectedPositions) {
             this.level = level;
             this.camera = camera;
             this.models = models;
@@ -257,6 +259,7 @@ public final class TargetBlockRenderer {
             this.baseTintColor = baseTintColor;
             this.drawOutline = drawOutline;
             this.outlineColor = outlineColor;
+            this.selectedPositions = selectedPositions;
             this.quadInstance.setLightCoords(FULL_BRIGHT);
             this.quadInstance.setOverlayCoords(OverlayTexture.NO_OVERLAY);
         }
